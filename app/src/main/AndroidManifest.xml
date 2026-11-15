@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Required on Android 17+ for Wireless Debugging mDNS service discovery -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
+    <application
+        android:name=".PixelLteApp"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.PixelLte">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".bridge.WirelessAdbService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
+
+        <!-- Exported solely for UID 0 / UID 2000 app_process challenge-response handshake -->
+        <provider
+            android:name=".bridge.BridgeProvider"
+            android:authorities="dev.taehwan.pixellte.embedded.bridge"
+            android:exported="true" />
+    </application>
+
+    <instrumentation
+        android:name="dev.taehwan.pixellte.telephony.TelephonyBrokerInstrumentation"
+        android:targetPackage="${applicationId}" />
+
+</manifest>
