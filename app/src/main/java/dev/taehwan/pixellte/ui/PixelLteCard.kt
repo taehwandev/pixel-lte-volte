@@ -26,13 +26,13 @@ fun PixelLteCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val border = if (isSystemInDarkTheme()) {
-        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+        BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f))
     } else {
-        null
+        BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
     }
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = containerColor),
         border = border,
     ) {
@@ -45,7 +45,7 @@ fun PixelLteCard(
                         stiffness = Spring.StiffnessMediumLow,
                     ),
                 )
-                .padding(16.dp),
+                .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content,
         )

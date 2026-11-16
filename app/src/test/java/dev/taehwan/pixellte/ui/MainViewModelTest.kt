@@ -54,13 +54,26 @@ class MainViewModelTest {
         assertFalse(vm.uiState.value.showForceHardLteDialog)
         assertTrue(fake.hardLteCalled)
 
-        // Switching to KT (450/08) keeps LG U+ APNs and User-Agent enabled by default
+        // Switching to KT (450/08) disables LG U+ APNs and User-Agent while keeping VoLTE enabled
         vm.selectSim(9)
         val ktConfig = vm.uiState.value.setupConfig
         assertTrue(ktConfig.enableVolte)
-        assertTrue(ktConfig.installLguDataApn)
-        assertTrue(ktConfig.installImsApn)
-        assertTrue(ktConfig.applyLguUserAgent)
+        assertFalse(ktConfig.installLguDataApn)
+        assertFalse(ktConfig.installImsApn)
+        assertFalse(ktConfig.applyLguUserAgent)
+
+        val msgBefore = vm.uiState.value.actionMessageId
+        vm.applyCustomCarrierName("LG U+")
+        assertEquals("LG U+", fake.lastCarrierName)
+        assertTrue(vm.uiState.value.actionMessageId > msgBefore)
+
+        vm.applyCustomUserAgent("TTA-VoLTE/3.0")
+        testScheduler.advanceUntilIdle()
+        assertEquals("TTA-VoLTE/3.0", fake.lastUserAgent)
+
+        vm.resetCarrierConfiguration()
+        testScheduler.advanceUntilIdle()
+        assertTrue(fake.resetCarrierCalled)
     }
 }
 
@@ -68,6 +81,9 @@ private class FakeGateway : PixelLteGateway {
     private val _bridge = MutableStateFlow(BridgeState())
     override val bridgeState: StateFlow<BridgeState> = _bridge
     var hardLteCalled = false
+    var lastCarrierName: String? = null
+    var lastUserAgent: String? = null
+    var resetCarrierCalled = false
 
     fun emitBridge(state: BridgeState) {
         _bridge.value = state
@@ -131,6 +147,20 @@ private class FakeGateway : PixelLteGateway {
         return Result.success("LTE 고정 완료")
     }
 
+    override suspend fun applyCustomCarrierOverride(
+        subId: Int,
+        carrierName: String?,
+        imsUserAgent: String?,
+    ): Result<String> {
+        if (carrierName != null) lastCarrierName = carrierName
+        if (imsUserAgent != null) lastUserAgent = imsUserAgent
+        return Result.success("커스텀 오버라이드 적용 완료")
+    }
+
     override suspend fun restartImsRegistration(subId: Int): Result<Unit> = Result.success(Unit)
+    override suspend fun resetCarrierConfiguration(subId: Int): Result<Unit> {
+        resetCarrierCalled = true
+        return Result.success(Unit)
+    }
     override suspend fun resetAllOverrides(subId: Int): Result<Unit> = Result.success(Unit)
 }

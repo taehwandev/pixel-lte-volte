@@ -33,9 +33,18 @@ class WirelessAdbService : Service() {
     private var activeToken: String? = null
     private var job: Job? = null
     private var codeChannel: Channel<String>? = null
+    private var overlayController: PairingOverlayController? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
-    override fun onCreate() { super.onCreate(); liveInstance = this }
+    override fun onCreate() {
+        super.onCreate()
+        liveInstance = this
+        overlayController = PairingOverlayController(
+            context = this,
+            onCodeSubmitted = { code -> codeChannel?.trySend(code) },
+            onCancelled = { cancelActiveSession() },
+        )
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -56,6 +65,7 @@ class WirelessAdbService : Service() {
 
     override fun onDestroy() {
         if (liveInstance === this) liveInstance = null
+        overlayController?.dismiss()
         codeChannel?.close()
         scope.cancel()
         super.onDestroy()
@@ -68,10 +78,10 @@ class WirelessAdbService : Service() {
         val channel = Channel<String>(Channel.CONFLATED).also { codeChannel = it }
         val initialState = BridgeState(
             phase = if (needPairing) BridgeState.Phase.SEARCHING_PAIRING else BridgeState.Phase.SEARCHING_CONNECT,
-            detail = if (needPairing) "개발자 옵션 → 무선 디버깅 → [페어링 코드로 기기 페어링]을 여세요." else "무선 디버깅 연결 포트를 검색하고 있습니다...",
+            detail = if (needPairing) "6자리 페어링 코드 입력 대기 중..." else "무선 디버깅 연결 포트를 검색하고 있습니다...",
         )
         runCatching {
-            val notification = WirelessNotifications.build(this, token, initialState)
+            val notification = WirelessNotifications.build(this, token, initialState, alert = false)
             if (Build.VERSION.SDK_INT >= 34) {
                 startForeground(WirelessNotifications.NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE)
             } else {
@@ -91,7 +101,7 @@ class WirelessAdbService : Service() {
         if (intent.dataString != token) return
         val code = WirelessNotifications.extractPairingCode(intent)
         if (code == null || !AdbEndpoint.validPairCode(code)) {
-            publish(token, BridgeState.Phase.WAITING_PAIRING_CODE, "6자리 숫자 코드를 정확히 입력해 주세요.", false)
+            publish(token, BridgeState.Phase.WAITING_PAIRING_CODE, "숫자 6자리만 입력할 수 있습니다. 다시 입력해 주세요.", true)
             return
         }
         codeChannel?.trySend(code)
@@ -101,14 +111,24 @@ class WirelessAdbService : Service() {
         if (activeToken != token) return
         val next = BridgeState(phase = phase, detail = detail)
         _serviceState.value = next
+        val canOverlay = android.provider.Settings.canDrawOverlays(this)
+        val shouldAlertNotif = alert && !(phase == BridgeState.Phase.WAITING_PAIRING_CODE && canOverlay)
         getSystemService(NotificationManager::class.java)
-            .notify(WirelessNotifications.NOTIFICATION_ID, WirelessNotifications.build(this, token, next, alert))
+            .notify(WirelessNotifications.NOTIFICATION_ID, WirelessNotifications.build(this, token, next, alert = shouldAlertNotif))
+        if (phase == BridgeState.Phase.WAITING_PAIRING_CODE) {
+            overlayController?.showOrUpdate(
+                errorDetail = if (detail?.contains("실패") == true || detail?.contains("숫자 6자리만") == true) detail else null,
+            )
+        } else {
+            overlayController?.dismiss()
+        }
     }
 
     private fun completeSession(finalState: BridgeState) {
         val token = activeToken
         activeToken = null; requestedToken = null; codeChannel?.close()
         _serviceState.value = finalState
+        overlayController?.dismiss()
         stopForeground(STOP_FOREGROUND_REMOVE)
         if (WirelessNotifications.areNotificationsAvailable(this)) {
             getSystemService(NotificationManager::class.java)
@@ -120,6 +140,7 @@ class WirelessAdbService : Service() {
     private fun cancelActiveSession() {
         activeToken = null; requestedToken = null; job?.cancel(); codeChannel?.close()
         _serviceState.value = BridgeState(phase = BridgeState.Phase.DISCONNECTED)
+        overlayController?.dismiss()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }

@@ -12,6 +12,7 @@ data class MainUiState(
     val isWorking: Boolean = false,
     val statusBanner: String? = null,
     val isErrorBanner: Boolean = false,
+    val actionMessageId: Long = 0L,
     val manualApnClipboardText: String = "",
     val showManualApnFallback: Boolean = false,
     val showForceHardLteDialog: Boolean = false,

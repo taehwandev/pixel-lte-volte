@@ -55,6 +55,10 @@ internal object TelephonySimLoader {
             hardLteOnlyLocked = SafeLteLockPolicy.isHardLteOnly(bitmask),
             networkBackupAvailable = backupStore.readOriginalNetworkBitmask(subId) != null,
             currentUserAgent = cfg?.getString(BridgeConstants.KEY_IMS_USER_AGENT).orEmpty(),
+            carrierNameOverride = cfg
+                ?.takeIf { it.getBoolean(CarrierOverrideSpecBuilder.KEY_CARRIER_NAME_OVERRIDE, false) }
+                ?.getString(CarrierOverrideSpecBuilder.KEY_CARRIER_NAME_STRING)
+                .orEmpty(),
         )
     }
 

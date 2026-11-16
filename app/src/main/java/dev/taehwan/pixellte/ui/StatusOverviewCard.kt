@@ -55,23 +55,25 @@ fun StatusOverviewCard(
                 )
             }
         }
-        FlowRow(
+        Row(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             StatusPill(
                 label = "브리지",
                 value = if (bridgeState.isReady) "연결됨" else "대기 중",
                 highlighted = bridgeState.isReady,
+                modifier = Modifier.weight(1f),
             )
             StatusPill(
                 label = "VoLTE",
                 value = when {
-                    selectedSim == null -> "유심 확인 전"
+                    selectedSim == null -> "확인 전"
                     selectedSim.imsRegistered -> "IMS 등록됨"
                     else -> "미등록"
                 },
                 highlighted = imsReady,
+                modifier = Modifier.weight(1f),
             )
             StatusPill(
                 label = "망 고정",
@@ -82,6 +84,7 @@ fun StatusOverviewCard(
                     else -> "기본"
                 },
                 highlighted = selectedSim?.hardLteOnlyLocked == true || selectedSim?.fiveGDisabledByConfig == true,
+                modifier = Modifier.weight(1f),
             )
         }
     }
@@ -92,24 +95,35 @@ private fun StatusPill(
     label: String,
     value: String,
     highlighted: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     val bg: Color = if (highlighted) {
         MaterialTheme.colorScheme.primary
     } else {
-        MaterialTheme.colorScheme.surfaceContainerHighest
+        MaterialTheme.colorScheme.surfaceContainerHigh
     }
     val fg: Color = if (highlighted) {
         MaterialTheme.colorScheme.onPrimary
     } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
+        MaterialTheme.colorScheme.onSurface
     }
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
         color = bg,
     ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-            Text(text = label, style = MaterialTheme.typography.labelSmall, color = fg.copy(alpha = 0.85f))
-            Text(text = value, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = fg)
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (highlighted) fg.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = fg,
+            )
         }
     }
 }

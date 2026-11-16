@@ -21,9 +21,28 @@ object CarrierOverrideSpecBuilder {
     const val KEY_APN_EXPAND = "apn_expand_bool"
     const val KEY_HIDE_IMS_APN = "hide_ims_apn_bool"
     const val KEY_NR_AVAILABILITIES = "carrier_nr_availabilities_int_array"
+    const val KEY_CARRIER_NAME_OVERRIDE = "carrier_name_override_bool"
+    const val KEY_CARRIER_NAME_STRING = "carrier_name_string"
 
-    fun buildKoreaSetupOverrides(config: KoreaSetupConfig): Map<String, Any> = buildMap {
-        if (config.enableVolte) {
+    fun buildKoreaSetupOverrides(config: KoreaSetupConfig): Map<String, Any> =
+        buildMergedOverrides(
+            TelephonyBackupStore.CarrierOverrideState(
+                enableVolte = config.enableVolte,
+                unlockApn = config.installLguDataApn || config.installImsApn,
+                imsUserAgent = when {
+                    config.applyLguUserAgent -> BridgeConstants.LGU_IMS_USER_AGENT
+                    config.enableVolte -> KOREA_DEFAULT_TTA_USER_AGENT
+                    else -> null
+                },
+            ),
+        )
+
+    fun buildSoftDisable5gOverrides(): Map<String, Any> = mapOf(
+        KEY_NR_AVAILABILITIES to intArrayOf(),
+    )
+
+    fun buildMergedOverrides(state: TelephonyBackupStore.CarrierOverrideState): Map<String, Any> = buildMap {
+        if (state.enableVolte) {
             put(KEY_VOLTE_AVAILABLE, true)
             put(KEY_VOLTE_PROVISIONED, true)
             put(KEY_VT_AVAILABLE, true)
@@ -34,22 +53,24 @@ object CarrierOverrideSpecBuilder {
             put(KEY_EDITABLE_ENHANCED_4G, true)
             put(KEY_ENHANCED_4G_DEFAULT_ON, true)
             put(KEY_HIDE_ENHANCED_4G, false)
-            put(BridgeConstants.KEY_IMS_USER_AGENT, KOREA_DEFAULT_TTA_USER_AGENT)
         }
-        if (config.installLguDataApn || config.installImsApn) {
+        if (state.unlockApn) {
             put(KEY_ALLOW_ADDING_APNS, true)
             put(KEY_READ_ONLY_APN_TYPES, emptyArray<String>())
             put(KEY_APN_EXPAND, true)
             put(KEY_HIDE_IMS_APN, false)
         }
-        if (config.applyLguUserAgent) {
+        if (state.disable5g) {
+            put(KEY_NR_AVAILABILITIES, intArrayOf())
+        }
+        state.imsUserAgent?.takeIf { it.isNotBlank() }?.let { ua ->
             put(KEY_USE_AOSP_IMS_CONFIG, true)
             put(KEY_SUPPORT_DYNAMIC_UA_UPDATE, true)
-            put(BridgeConstants.KEY_IMS_USER_AGENT, BridgeConstants.LGU_IMS_USER_AGENT)
+            put(BridgeConstants.KEY_IMS_USER_AGENT, ua)
+        }
+        state.carrierName?.takeIf { it.isNotBlank() }?.let { name ->
+            put(KEY_CARRIER_NAME_OVERRIDE, true)
+            put(KEY_CARRIER_NAME_STRING, name)
         }
     }
-
-    fun buildSoftDisable5gOverrides(): Map<String, Any> = mapOf(
-        KEY_NR_AVAILABILITIES to intArrayOf(),
-    )
 }

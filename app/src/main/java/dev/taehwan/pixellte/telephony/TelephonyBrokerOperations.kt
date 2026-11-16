@@ -14,6 +14,7 @@ internal object TelephonyBrokerOperations {
         args: Bundle,
         opId: String,
         session: IPrivilegeSession,
+        backupStore: TelephonyBackupStore,
         persistentVolte: PersistentVolteController,
     ): Bundle {
         val subId = args.getInt(BridgeConstants.KEY_SUB_ID)
@@ -29,7 +30,18 @@ internal object TelephonyBrokerOperations {
         )
         val subInfo = context.getSystemService(SubscriptionManager::class.java)
             ?.activeSubscriptionInfoList?.firstOrNull { it.subscriptionId == subId }
-        val overrides = CarrierOverrideSpecBuilder.buildKoreaSetupOverrides(config)
+        val overrideState = backupStore.updateCarrierOverrideState(subId) { current ->
+            current.copy(
+                enableVolte = config.enableVolte,
+                unlockApn = config.installLguDataApn || config.installImsApn,
+                imsUserAgent = when {
+                    config.applyLguUserAgent -> BridgeConstants.LGU_IMS_USER_AGENT
+                    config.enableVolte -> current.imsUserAgent ?: CarrierOverrideSpecBuilder.KOREA_DEFAULT_TTA_USER_AGENT
+                    else -> current.imsUserAgent
+                },
+            )
+        }
+        val overrides = CarrierOverrideSpecBuilder.buildMergedOverrides(overrideState)
         if (overrides.isNotEmpty()) {
             TelephonyReflectionCompat.overrideCarrierConfig(
                 context,
@@ -74,7 +86,8 @@ internal object TelephonyBrokerOperations {
         return when (val decision = SafeLteLockPolicy.evaluate(mode, imsRegistered, force, savedBitmask)) {
             is SafeLteLockPolicy.Decision.BlockedImsRequired -> errorBundle(decision.reason)
             is SafeLteLockPolicy.Decision.AllowSoftDisable5g -> {
-                val spec = CarrierOverrideSpecBuilder.buildSoftDisable5gOverrides()
+                val nextState = backupStore.updateCarrierOverrideState(subId) { it.copy(disable5g = true) }
+                val spec = CarrierOverrideSpecBuilder.buildMergedOverrides(nextState)
                 TelephonyReflectionCompat.overrideCarrierConfig(context, subId, TelephonyReflectionCompat.toPersistableBundle(spec))
                 Bundle().apply { putString(BridgeConstants.KEY_MESSAGE, decision.summary) }
             }
@@ -84,10 +97,86 @@ internal object TelephonyBrokerOperations {
                     if (!SafeLteLockPolicy.isHardLteOnly(current)) backupStore.saveOriginalNetworkBitmaskIfAbsent(subId, current)
                 }
                 TelephonyReflectionCompat.writeAllowedUserBitmask(context, subId, decision.targetBitmask)
-                if (mode == LteLockMode.RESTORE_ORIGINAL) backupStore.clearNetworkBitmask(subId)
+                if (mode == LteLockMode.RESTORE_ORIGINAL) {
+                    backupStore.clearNetworkBitmask(subId)
+                    val currentState = backupStore.readCarrierOverrideState(subId)
+                    if (currentState.disable5g) {
+                        val nextState = backupStore.updateCarrierOverrideState(subId) { it.copy(disable5g = false) }
+                        val merged = CarrierOverrideSpecBuilder.buildMergedOverrides(nextState)
+                        TelephonyReflectionCompat.overrideCarrierConfig(
+                            context,
+                            subId,
+                            merged.takeIf { it.isNotEmpty() }?.let(TelephonyReflectionCompat::toPersistableBundle),
+                        )
+                    }
+                }
                 Bundle().apply { putString(BridgeConstants.KEY_MESSAGE, decision.summary) }
             }
         }
+    }
+
+    fun applyCustomOverride(
+        context: Context,
+        args: Bundle,
+        opId: String,
+        session: IPrivilegeSession,
+        backupStore: TelephonyBackupStore,
+    ): Bundle {
+        val subId = args.getInt(BridgeConstants.KEY_SUB_ID)
+        val carrierNameArg = args.getString(BridgeConstants.ARG_CUSTOM_CARRIER_NAME)?.trim()?.takeIf { it.isNotEmpty() }
+        val userAgentArg = args.getString(BridgeConstants.ARG_CUSTOM_IMS_USER_AGENT)?.trim()?.takeIf { it.isNotEmpty() }
+        if (carrierNameArg == null && userAgentArg == null) {
+            return errorBundle("적용할 통신사 이름 또는 IMS User-Agent 값을 입력해 주세요.")
+        }
+        val nextState = backupStore.updateCarrierOverrideState(subId) { current ->
+            current.copy(
+                carrierName = carrierNameArg ?: current.carrierName,
+                imsUserAgent = userAgentArg ?: current.imsUserAgent,
+            )
+        }
+        val merged = CarrierOverrideSpecBuilder.buildMergedOverrides(nextState)
+        TelephonyReflectionCompat.overrideCarrierConfig(
+            context,
+            subId,
+            TelephonyReflectionCompat.toPersistableBundle(merged),
+        )
+        if (userAgentArg != null) {
+            Thread.sleep(250L)
+            triggerImsResetBestEffort(opId, session, subId)
+        }
+        val msg = buildList {
+            if (carrierNameArg != null) add("통신사 이름($carrierNameArg)")
+            if (userAgentArg != null) add("IMS User-Agent")
+        }.joinToString(" · ") + " 오버라이드를 적용했습니다."
+        return Bundle().apply { putString(BridgeConstants.KEY_MESSAGE, msg) }
+    }
+
+    fun reapplySavedOverrides(
+        context: Context,
+        opId: String,
+        session: IPrivilegeSession,
+        backupStore: TelephonyBackupStore,
+    ): Bundle {
+        val activeSubIds = context.getSystemService(SubscriptionManager::class.java)
+            ?.activeSubscriptionInfoList.orEmpty().map { it.subscriptionId }.toSet()
+        val savedSubIds = backupStore.listSavedOverrideSubIds().filter { it in activeSubIds }
+        if (savedSubIds.isEmpty()) {
+            return Bundle().apply { putString(BridgeConstants.KEY_MESSAGE, "재적용할 저장된 오버라이드가 없습니다.") }
+        }
+        var applied = 0
+        for (subId in savedSubIds) {
+            val merged = CarrierOverrideSpecBuilder.buildMergedOverrides(backupStore.readCarrierOverrideState(subId))
+            if (merged.isNotEmpty()) {
+                TelephonyReflectionCompat.overrideCarrierConfig(
+                    context,
+                    subId,
+                    TelephonyReflectionCompat.toPersistableBundle(merged),
+                )
+                triggerImsResetBestEffort(opId, session, subId)
+                applied++
+            }
+        }
+        return Bundle().apply { putString(BridgeConstants.KEY_MESSAGE, "저장된 캐리어 오버라이드를 재적용했습니다 (${applied}개 유심).") }
     }
 
     fun restartIms(args: Bundle, opId: String, session: IPrivilegeSession): Bundle {
@@ -95,6 +184,22 @@ internal object TelephonyBrokerOperations {
         TelephonyReflectionCompat.bounceAdvancedCallingForImsReconnect(subId)
         triggerImsResetBestEffort(opId, session, subId)
         return Bundle().apply { putString(BridgeConstants.KEY_MESSAGE, "IMS 재등록을 요청했습니다.") }
+    }
+
+    fun resetCarrierConfig(
+        context: Context,
+        args: Bundle,
+        opId: String,
+        session: IPrivilegeSession,
+        backupStore: TelephonyBackupStore,
+        persistentVolte: PersistentVolteController,
+    ): Bundle {
+        val subId = args.getInt(BridgeConstants.KEY_SUB_ID)
+        TelephonyReflectionCompat.overrideCarrierConfig(context, subId, null)
+        backupStore.clearCarrierOverrideState(subId)
+        persistentVolte.restoreIfBackedUp(subId)
+        triggerImsResetBestEffort(opId, session, subId)
+        return Bundle().apply { putString(BridgeConstants.KEY_MESSAGE, "선택한 유심의 CarrierConfig 오버라이드 및 백업된 VoLTE 설정을 초기화했습니다.") }
     }
 
     fun resetAll(
@@ -107,6 +212,7 @@ internal object TelephonyBrokerOperations {
     ): Bundle {
         val subId = args.getInt(BridgeConstants.KEY_SUB_ID)
         TelephonyReflectionCompat.overrideCarrierConfig(context, subId, null)
+        backupStore.clearCarrierOverrideState(subId)
         persistentVolte.restoreIfBackedUp(subId)
         backupStore.readOriginalNetworkBitmask(subId)?.let { original ->
             TelephonyReflectionCompat.writeAllowedUserBitmask(context, subId, original)

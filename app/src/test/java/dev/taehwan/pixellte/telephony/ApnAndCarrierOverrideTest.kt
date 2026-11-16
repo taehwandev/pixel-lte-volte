@@ -74,6 +74,22 @@ class ApnAndCarrierOverrideTest {
         val soft5g = CarrierOverrideSpecBuilder.buildSoftDisable5gOverrides()
         val nrArray = soft5g[CarrierOverrideSpecBuilder.KEY_NR_AVAILABILITIES] as IntArray
         assertEquals(0, nrArray.size)
+
+        val merged = CarrierOverrideSpecBuilder.buildMergedOverrides(
+            TelephonyBackupStore.CarrierOverrideState(
+                enableVolte = true,
+                unlockApn = true,
+                disable5g = true,
+                imsUserAgent = BridgeConstants.LGU_IMS_USER_AGENT,
+                carrierName = "LG U+",
+            ),
+        )
+        assertEquals(true, merged[CarrierOverrideSpecBuilder.KEY_VOLTE_AVAILABLE])
+        assertEquals(true, merged[CarrierOverrideSpecBuilder.KEY_ALLOW_ADDING_APNS])
+        assertEquals(0, (merged[CarrierOverrideSpecBuilder.KEY_NR_AVAILABILITIES] as IntArray).size)
+        assertEquals(BridgeConstants.LGU_IMS_USER_AGENT, merged[BridgeConstants.KEY_IMS_USER_AGENT])
+        assertEquals(true, merged[CarrierOverrideSpecBuilder.KEY_CARRIER_NAME_OVERRIDE])
+        assertEquals("LG U+", merged[CarrierOverrideSpecBuilder.KEY_CARRIER_NAME_STRING])
     }
 
     @Test

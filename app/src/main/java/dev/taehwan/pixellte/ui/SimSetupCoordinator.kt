@@ -19,7 +19,15 @@ internal class SimSetupCoordinator(private val gateway: PixelLteGateway) {
         forceWithoutIms: Boolean,
     ): Result<String> = gateway.applyLteLock(subId, mode, forceWithoutIms)
 
+    suspend fun applyCustomCarrierOverride(
+        subId: Int,
+        carrierName: String? = null,
+        imsUserAgent: String? = null,
+    ): Result<String> = gateway.applyCustomCarrierOverride(subId, carrierName, imsUserAgent)
+
     suspend fun restartIms(subId: Int): Result<Unit> = gateway.restartImsRegistration(subId)
+
+    suspend fun resetCarrierConfiguration(subId: Int): Result<Unit> = gateway.resetCarrierConfiguration(subId)
 
     suspend fun resetAll(subId: Int): Result<Unit> = gateway.resetAllOverrides(subId)
 
@@ -27,7 +35,7 @@ internal class SimSetupCoordinator(private val gateway: PixelLteGateway) {
         selectedSubId: () -> Int?,
         onSimsLoaded: (List<SimStatus>) -> Unit,
     ) {
-        repeat(4) {
+        repeat(10) {
             delay(1_000L)
             val list = gateway.loadActiveSims().getOrNull() ?: return@repeat
             onSimsLoaded(list)

@@ -26,7 +26,15 @@ interface PixelLteGateway {
         forceWithoutIms: Boolean = false,
     ): Result<String>
 
+    suspend fun applyCustomCarrierOverride(
+        subId: Int,
+        carrierName: String? = null,
+        imsUserAgent: String? = null,
+    ): Result<String>
+
     suspend fun restartImsRegistration(subId: Int): Result<Unit>
+
+    suspend fun resetCarrierConfiguration(subId: Int): Result<Unit>
 
     suspend fun resetAllOverrides(subId: Int): Result<Unit>
 }

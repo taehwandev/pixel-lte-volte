@@ -16,7 +16,7 @@ import dev.taehwan.pixellte.R
 import dev.taehwan.pixellte.model.BridgeState
 
 internal object WirelessNotifications {
-    const val CHANNEL_ID = "pixellte_wireless_adb"
+    const val CHANNEL_ID = "pixellte_wireless_adb_v2"
     const val NOTIFICATION_ID = 8401
     const val ACTION_REPLY = "dev.taehwan.pixellte.action.PAIRING_REPLY"
     const val ACTION_CANCEL = "dev.taehwan.pixellte.action.PAIRING_CANCEL"
@@ -29,8 +29,10 @@ internal object WirelessNotifications {
             context.getString(R.string.wireless_channel_name),
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
-            setSound(null, null)
-            setShowBadge(false)
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0L, 180L, 90L, 180L)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            setShowBadge(true)
         }
         manager.createNotificationChannel(channel)
     }
@@ -56,13 +58,16 @@ internal object WirelessNotifications {
         val builder = Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_wireless_adb)
             .setContentTitle(title)
-            .setCategory(Notification.CATEGORY_SERVICE)
-            .setVisibility(Notification.VISIBILITY_SECRET)
+            .setCategory(if (waitingCode) Notification.CATEGORY_MESSAGE else Notification.CATEGORY_SERVICE)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(!alert)
             .setOngoing(active)
             .setAutoCancel(!active)
         if (!waitingCode || state.detail != null) {
             builder.setContentText(body).setStyle(Notification.BigTextStyle().bigText(body))
+        } else {
+            val hintBody = context.getString(R.string.wireless_notif_enter_code)
+            builder.setContentText(hintBody).setStyle(Notification.BigTextStyle().bigText(hintBody))
         }
         if (!active) {
             val openApp = PendingIntent.getActivity(

@@ -26,7 +26,10 @@ object BridgeConstants {
     const val ACTION_LOAD_SIMS = "LOAD_SIMS"
     const val ACTION_APPLY_KOREA_SETUP = "APPLY_KOREA_SETUP"
     const val ACTION_APPLY_LTE_LOCK = "APPLY_LTE_LOCK"
+    const val ACTION_APPLY_CUSTOM_OVERRIDE = "APPLY_CUSTOM_OVERRIDE"
+    const val ACTION_REAPPLY_SAVED_OVERRIDES = "REAPPLY_SAVED_OVERRIDES"
     const val ACTION_RESTART_IMS = "ACTION_RESTART_IMS"
+    const val ACTION_RESET_CARRIER_CONFIG = "RESET_CARRIER_CONFIG"
     const val ACTION_RESET_ALL = "ACTION_RESET_ALL"
 
     const val ARG_ENABLE_VOLTE = "enable_volte"
@@ -39,6 +42,8 @@ object BridgeConstants {
     const val ARG_CUSTOM_MNC = "custom_mnc"
     const val ARG_LTE_LOCK_MODE = "lte_lock_mode"
     const val ARG_FORCE_WITHOUT_IMS = "force_without_ims"
+    const val ARG_CUSTOM_CARRIER_NAME = "custom_carrier_name"
+    const val ARG_CUSTOM_IMS_USER_AGENT = "custom_ims_user_agent"
 
     const val OUT_DIRECT_APN_APPLIED = "direct_apn_applied"
     const val OUT_APPLIED_COUNT = "applied_count"

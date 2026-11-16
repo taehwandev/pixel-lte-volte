@@ -21,6 +21,7 @@ object SimJsonCodec {
                 sim.hardLteOnlyLocked.toString(),
                 sim.networkBackupAvailable.toString(),
                 b64(sim.currentUserAgent),
+                b64(sim.carrierNameOverride),
             ).joinToString("|")
         }
 
@@ -34,7 +35,7 @@ object SimJsonCodec {
 
     private fun decodeRow(row: String): SimStatus? {
         val parts = row.split('|')
-        if (parts.size != 14) return null
+        if (parts.size !in 14..15) return null
         return SimStatus(
             subId = parts[0].toIntOrNull() ?: return null,
             slotIndex = parts[1].toIntOrNull() ?: return null,
@@ -50,6 +51,7 @@ object SimJsonCodec {
             hardLteOnlyLocked = parts[11].toBooleanStrictOrNull() ?: false,
             networkBackupAvailable = parts[12].toBooleanStrictOrNull() ?: false,
             currentUserAgent = unb64(parts[13]),
+            carrierNameOverride = if (parts.size >= 15) unb64(parts[14]) else "",
         )
     }
 

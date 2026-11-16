@@ -3,6 +3,7 @@ package dev.taehwan.pixellte.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -15,15 +16,22 @@ import androidx.compose.ui.unit.dp
 fun AttributionFooterCard(
     resetEnabled: Boolean,
     onResetAll: () -> Unit,
+    onReportIssue: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedButton(
             onClick = onResetAll,
             enabled = resetEnabled,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         ) {
             Text("모든 VoLTE · 네트워크 오버라이드 초기화")
+        }
+        OutlinedButton(
+            onClick = onReportIssue,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) {
+            Text("이슈 제보하기 (GitHub Issues)")
         }
         PixelLteCard(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
             Text(

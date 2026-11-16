@@ -10,6 +10,12 @@
 > - 저장소에 포함된 빌드 APK: [`releases/pixel-lte-volte-debug.apk`](./releases/pixel-lte-volte-debug.apk) (또는 GitHub Releases에서 다운로드 후 설치)
 > - 실기기 검증: **Google Pixel 10 Pro XL (Android 17)** 에서 내장 권한 브리지 연결, 한국 VoLTE + LG U+ APN/UA 기본 활성화, LTE 전용 고정, 문자/통화 수·발신 동작을 확인했습니다.
 
+## 앱 화면 (Pixel 10 Pro XL 실기기)
+
+<p align="center">
+  <img src="./docs/app-screen-full.png" alt="Pixel LTE · 한국 VoLTE 전체 화면" width="380" />
+</p>
+
 ---
 
 ## 오픈소스 기반 및 라이선스 명시 (Upstream Attribution & License)

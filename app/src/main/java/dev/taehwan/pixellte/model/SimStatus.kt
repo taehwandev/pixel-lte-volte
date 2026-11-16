@@ -15,4 +15,5 @@ data class SimStatus(
     val hardLteOnlyLocked: Boolean,
     val networkBackupAvailable: Boolean,
     val currentUserAgent: String,
+    val carrierNameOverride: String = "",
 )

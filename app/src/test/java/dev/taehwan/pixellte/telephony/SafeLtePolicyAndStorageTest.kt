@@ -81,10 +81,34 @@ class SafeLtePolicyAndStorageTest {
                 hardLteOnlyLocked = false,
                 networkBackupAvailable = true,
                 currentUserAgent = "TTA-VoLTE/3.0 GB17L/T1B1.220819.007 Device-Type/Android_Phone OMD",
+                carrierNameOverride = "LG U+",
             ),
         )
         val encoded = SimJsonCodec.encodeList(sample)
         val decoded = SimJsonCodec.decodeList(encoded)
         assertEquals(sample, decoded)
+    }
+
+    @Test
+    fun persistsAndClearsMergedCarrierOverrideState() {
+        val store = TelephonyBackupStore(tempFolder.newFolder("overrides"))
+        store.updateCarrierOverrideState(subId = 5) {
+            it.copy(enableVolte = true, unlockApn = true, imsUserAgent = "TTA-VoLTE/3.0")
+        }
+        val afterCarrierName = store.updateCarrierOverrideState(subId = 5) {
+            it.copy(carrierName = "LG U+", disable5g = true)
+        }
+        assertTrue(afterCarrierName.enableVolte)
+        assertTrue(afterCarrierName.unlockApn)
+        assertTrue(afterCarrierName.disable5g)
+        assertEquals("TTA-VoLTE/3.0", afterCarrierName.imsUserAgent)
+        assertEquals("LG U+", afterCarrierName.carrierName)
+
+        store.clearCarrierOverrideState(subId = 5)
+        val cleared = store.readCarrierOverrideState(subId = 5)
+        assertFalse(cleared.enableVolte)
+        assertFalse(cleared.disable5g)
+        assertNull(cleared.carrierName)
+        assertNull(cleared.imsUserAgent)
     }
 }

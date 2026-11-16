@@ -34,7 +34,7 @@ fun AdvancedKoreaOptions(
             modifier = Modifier.heightIn(min = 48.dp),
         ) {
             Text(
-                text = if (expanded) "고급 설정 접기 (MCC/MNC · Key 68)" else "고급 설정 열기 (MCC/MNC · Key 68)",
+                text = if (expanded) "고급 설정 접기 (MCC/MNC)" else "고급 설정 열기 (MCC/MNC)",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -67,10 +67,10 @@ fun AdvancedKoreaOptions(
             }
         }
         OptionCheckRow(
-            label = "실험적 재부팅 유지 VoLTE (Provisioning Key 68)",
-            checked = config.enablePersistentVolte,
-            enabled = enabled,
-            onCheckedChange = { v -> onUpdateConfig { it.copy(enablePersistentVolte = v) } },
+            label = "재부팅 유지 VoLTE (Key 68 — 순정 OS 미지원으로 비활성화됨)",
+            checked = false,
+            enabled = false,
+            onCheckedChange = {},
         )
     }
 }

@@ -5,6 +5,7 @@ import android.app.Instrumentation
 import android.os.Bundle
 import dev.taehwan.pixellte.bridge.BridgeConstants
 import dev.taehwan.pixellte.bridge.IPrivilegeSession
+import java.lang.reflect.InvocationTargetException
 
 class TelephonyBrokerInstrumentation : Instrumentation() {
     override fun onCreate(arguments: Bundle?) {
@@ -25,7 +26,8 @@ class TelephonyBrokerInstrumentation : Instrumentation() {
             session.beginDelegation(opId)
             dispatchAction(args, opId, session)
         } catch (failure: Throwable) {
-            TelephonyBrokerOperations.errorBundle(failure.message ?: "작업 실패 (${failure.javaClass.simpleName})")
+            val root = (failure as? InvocationTargetException)?.targetException ?: failure
+            TelephonyBrokerOperations.errorBundle(root.message ?: "작업 실패 (${root.javaClass.simpleName})")
         } finally {
             runCatching { session.endDelegation(opId) }
         }
@@ -39,10 +41,16 @@ class TelephonyBrokerInstrumentation : Instrumentation() {
             BridgeConstants.ACTION_LOAD_SIMS ->
                 TelephonySimLoader.loadSims(appContext, opId, session, backupStore, persistentVolte)
             BridgeConstants.ACTION_APPLY_KOREA_SETUP ->
-                TelephonyBrokerOperations.applyKoreaSetup(appContext, args, opId, session, persistentVolte)
+                TelephonyBrokerOperations.applyKoreaSetup(appContext, args, opId, session, backupStore, persistentVolte)
             BridgeConstants.ACTION_APPLY_LTE_LOCK ->
                 TelephonyBrokerOperations.applyLteLock(appContext, args, opId, session, backupStore)
+            BridgeConstants.ACTION_APPLY_CUSTOM_OVERRIDE ->
+                TelephonyBrokerOperations.applyCustomOverride(appContext, args, opId, session, backupStore)
+            BridgeConstants.ACTION_REAPPLY_SAVED_OVERRIDES ->
+                TelephonyBrokerOperations.reapplySavedOverrides(appContext, opId, session, backupStore)
             BridgeConstants.ACTION_RESTART_IMS -> TelephonyBrokerOperations.restartIms(args, opId, session)
+            BridgeConstants.ACTION_RESET_CARRIER_CONFIG ->
+                TelephonyBrokerOperations.resetCarrierConfig(appContext, args, opId, session, backupStore, persistentVolte)
             BridgeConstants.ACTION_RESET_ALL ->
                 TelephonyBrokerOperations.resetAll(appContext, args, opId, session, backupStore, persistentVolte)
             else -> TelephonyBrokerOperations.errorBundle("지원하지 않는 작업 요청입니다.")

@@ -106,9 +106,30 @@ class EmbeddedPixelLteGateway(context: Context) : PixelLteGateway {
         BridgeBrokerClient.execute(request).getString(BridgeConstants.KEY_MESSAGE).orEmpty()
     }
 
+    override suspend fun applyCustomCarrierOverride(
+        subId: Int,
+        carrierName: String?,
+        imsUserAgent: String?,
+    ): Result<String> = runCatching {
+        val request = Bundle().apply {
+            putString(BridgeConstants.KEY_ACTION, BridgeConstants.ACTION_APPLY_CUSTOM_OVERRIDE)
+            putInt(BridgeConstants.KEY_SUB_ID, subId)
+            if (carrierName != null) putString(BridgeConstants.ARG_CUSTOM_CARRIER_NAME, carrierName)
+            if (imsUserAgent != null) putString(BridgeConstants.ARG_CUSTOM_IMS_USER_AGENT, imsUserAgent)
+        }
+        BridgeBrokerClient.execute(request).getString(BridgeConstants.KEY_MESSAGE).orEmpty()
+    }
+
     override suspend fun restartImsRegistration(subId: Int): Result<Unit> = runCatching {
         BridgeBrokerClient.execute(Bundle().apply {
             putString(BridgeConstants.KEY_ACTION, BridgeConstants.ACTION_RESTART_IMS)
+            putInt(BridgeConstants.KEY_SUB_ID, subId)
+        })
+    }
+
+    override suspend fun resetCarrierConfiguration(subId: Int): Result<Unit> = runCatching {
+        BridgeBrokerClient.execute(Bundle().apply {
+            putString(BridgeConstants.KEY_ACTION, BridgeConstants.ACTION_RESET_CARRIER_CONFIG)
             putInt(BridgeConstants.KEY_SUB_ID, subId)
         })
     }

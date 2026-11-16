@@ -35,7 +35,12 @@ class MainViewModel(
     fun connectExistingWireless() = gateway.connectExistingWirelessDebugging()
     fun startUsbWait() = gateway.startUsbBootstrapWait()
     fun cancelConnection() = gateway.cancelConnectionAttempt()
-    fun selectSim(subId: Int) = _uiState.update { it.copy(selectedSubId = subId) }
+    fun selectSim(subId: Int) = _uiState.update { state ->
+        val chosenSim = state.sims.firstOrNull { it.subId == subId }
+        val nextConfig = chosenSim?.let { KoreaSetupConfig.recommendedForSim(it.mcc, it.mnc, state.setupConfig) }
+            ?: state.setupConfig
+        state.copy(selectedSubId = subId, setupConfig = nextConfig)
+    }
     fun updateSetupConfig(transform: (KoreaSetupConfig) -> KoreaSetupConfig) =
         _uiState.update { it.copy(setupConfig = transform(it.setupConfig)) }
     fun refreshSims() { viewModelScope.launch { refreshSimsInternal(silent = false) } }
@@ -50,8 +55,11 @@ class MainViewModel(
                     val needsManual = !outcome.directDatabaseApplied && outcome.manualClipboardText.isNotBlank()
                     _uiState.update {
                         it.copy(
-                            statusBanner = outcome.detailMessage, isErrorBanner = needsManual,
-                            manualApnClipboardText = outcome.manualClipboardText, showManualApnFallback = needsManual,
+                            statusBanner = outcome.detailMessage,
+                            isErrorBanner = needsManual,
+                            actionMessageId = it.actionMessageId + 1,
+                            manualApnClipboardText = outcome.manualClipboardText,
+                            showManualApnFallback = needsManual,
                         )
                     }
                     awaitImsRefresh()
@@ -75,7 +83,38 @@ class MainViewModel(
         executeLteLock(sim.subId, LteLockMode.HARD_LTE_ONLY, forceWithoutIms = true)
     }
 
+    fun applyCustomCarrierName(carrierName: String) {
+        val sim = _uiState.value.selectedSim ?: return
+        val trimmed = carrierName.trim()
+        if (trimmed.isEmpty()) {
+            publishError(IllegalArgumentException("통신사 이름을 입력해 주세요."))
+            return
+        }
+        runBusy {
+            coordinator.applyCustomCarrierOverride(sim.subId, carrierName = trimmed)
+                .onSuccess { publishSuccess(it); refreshSimsInternal(silent = true) }
+                .onFailure(::publishError)
+        }
+    }
+
+    fun applyCustomUserAgent(userAgent: String) {
+        val sim = _uiState.value.selectedSim ?: return
+        val trimmed = userAgent.trim()
+        if (trimmed.isEmpty()) {
+            publishError(IllegalArgumentException("IMS User-Agent 값을 입력해 주세요."))
+            return
+        }
+        runBusy {
+            coordinator.applyCustomCarrierOverride(sim.subId, imsUserAgent = trimmed)
+                .onSuccess { publishSuccess(it); awaitImsRefresh() }
+                .onFailure(::publishError)
+        }
+    }
+
     fun restartIms() = runSimAction({ coordinator.restartIms(it) }) { "IMS 재등록을 요청했습니다. 등록 상태를 확인합니다..." }
+    fun resetCarrierConfiguration() = runSimAction({ coordinator.resetCarrierConfiguration(it) }) {
+        "선택한 유심의 CarrierConfig 오버라이드와 백업된 VoLTE 설정을 초기화했습니다."
+    }
     fun resetAll() = runSimAction({ coordinator.resetAll(it) }) { "모든 CarrierConfig 및 네트워크 비트마스크 설정을 초기 상태로 되돌렸습니다." }
 
     private fun executeLteLock(subId: Int, mode: LteLockMode, forceWithoutIms: Boolean) = runBusy {
@@ -97,8 +136,14 @@ class MainViewModel(
 
     private fun applySimList(list: List<SimStatus>, silent: Boolean) = _uiState.update { state ->
         val chosen = state.selectedSubId?.takeIf { id -> list.any { it.subId == id } } ?: list.firstOrNull()?.subId
+        val chosenSim = list.firstOrNull { it.subId == chosen }
+        val nextConfig = if (state.sims.isEmpty() && chosenSim != null) {
+            KoreaSetupConfig.recommendedForSim(chosenSim.mcc, chosenSim.mnc, state.setupConfig)
+        } else {
+            state.setupConfig
+        }
         state.copy(
-            sims = list, selectedSubId = chosen,
+            sims = list, selectedSubId = chosen, setupConfig = nextConfig,
             statusBanner = if (!silent && list.isEmpty()) "활성 유심(SIM/eSIM)을 찾지 못했습니다." else state.statusBanner,
         )
     }
@@ -111,8 +156,16 @@ class MainViewModel(
         }
     }
 
-    private fun publishSuccess(msg: String) = _uiState.update { it.copy(statusBanner = msg, isErrorBanner = false) }
-    private fun publishError(err: Throwable) = _uiState.update { it.copy(statusBanner = err.message ?: "작업 중 오류가 발생했습니다.", isErrorBanner = true) }
+    private fun publishSuccess(msg: String) = _uiState.update {
+        it.copy(statusBanner = msg, isErrorBanner = false, actionMessageId = it.actionMessageId + 1)
+    }
+    private fun publishError(err: Throwable) = _uiState.update {
+        it.copy(
+            statusBanner = err.message ?: "작업 중 오류가 발생했습니다.",
+            isErrorBanner = true,
+            actionMessageId = it.actionMessageId + 1,
+        )
+    }
     class Factory(private val gateway: PixelLteGateway) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T = MainViewModel(gateway) as T
