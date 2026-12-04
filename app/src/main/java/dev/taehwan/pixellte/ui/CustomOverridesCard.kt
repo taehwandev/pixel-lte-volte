@@ -1,16 +1,28 @@
 package dev.taehwan.pixellte.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -24,6 +36,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,12 +55,13 @@ fun CustomOverridesCard(
     modifier: Modifier = Modifier,
 ) {
     val actionEnabled = enabled && selectedSim != null
+    var expanded by rememberSaveable { mutableStateOf(false) }
     var showCarrierDialog by rememberSaveable { mutableStateOf(false) }
     var showUserAgentDialog by rememberSaveable { mutableStateOf(false) }
 
     val displayedCarrierName = when {
         selectedSim == null -> "유심 확인 전"
-        selectedSim.carrierNameOverride.isNotBlank() -> "${selectedSim.carrierNameOverride} (오버라이드 적용됨)"
+        selectedSim.carrierNameOverride.isNotBlank() -> "${selectedSim.carrierNameOverride} (적용됨)"
         selectedSim.carrierName.isNotBlank() -> selectedSim.carrierName
         else -> "미설정"
     }
@@ -57,42 +72,91 @@ fun CustomOverridesCard(
     }
 
     PixelLteCard(modifier = modifier) {
-        Text(
-            text = "커스텀 오버라이드 (초기화로 복구)",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Text(
-            text = "LG U+ 통신사 추노마크 중복(LG U+ - LG U+)을 정리하거나 IMS User-Agent를 직접 지정할 수 있습니다.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        OverrideValueRow(
-            title = "통신사 이름 (Carrier Name)",
-            value = displayedCarrierName,
-            enabled = actionEnabled,
-            onEdit = { showCarrierDialog = true },
-        )
-        OverrideValueRow(
-            title = "IMS User-Agent",
-            value = displayedUserAgent,
-            enabled = actionEnabled,
-            onEdit = { showUserAgentDialog = true },
-        )
-        Text(
-            text = "이 설정은 개별 끄기 스위치가 없으며, 아래 초기화 버튼으로 선택한 유심의 모든 CarrierConfig 오버라이드와 백업된 VoLTE 설정을 복구할 수 있습니다.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        TextButton(
-            onClick = onResetCarrierConfig,
-            enabled = actionEnabled,
-            modifier = Modifier.heightIn(min = 48.dp),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(InnerSurfaceShape)
+                .clickable { expanded = !expanded }
+                .padding(vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = "캐리어 설정 초기화 (Reset carrier configuration)",
-                color = if (actionEnabled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Tune,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "고급 설정",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "통신사 이름 · IMS User-Agent · 캐리어 초기화",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Icon(
+                imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                contentDescription = if (expanded) "고급 설정 접기" else "고급 설정 열기",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+
+        AnimatedVisibility(visible = expanded) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                Text(
+                    text = "LG U+ 통신사 중복 표기(LG U+ - LG U+)를 정리하거나 IMS User-Agent를 직접 지정할 수 있어요.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OverrideValueRow(
+                    title = "통신사 표시 이름",
+                    value = displayedCarrierName,
+                    isMonospace = false,
+                    enabled = actionEnabled,
+                    onEdit = { showCarrierDialog = true },
+                )
+                OverrideValueRow(
+                    title = "IMS User-Agent",
+                    value = displayedUserAgent,
+                    isMonospace = selectedSim?.currentUserAgent?.isNotBlank() == true,
+                    enabled = actionEnabled,
+                    onEdit = { showUserAgentDialog = true },
+                )
+                Text(
+                    text = "이 설정은 개별 끄기 스위치가 없으며, 아래 버튼으로 선택한 유심의 모든 캐리어 오버라이드와 백업된 VoLTE 설정을 복구할 수 있어요.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(
+                    onClick = onResetCarrierConfig,
+                    enabled = actionEnabled,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.RestartAlt,
+                        contentDescription = null,
+                        tint = if (actionEnabled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "캐리어 설정 초기화",
+                        color = if (actionEnabled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 
@@ -101,7 +165,7 @@ fun CustomOverridesCard(
             ?: selectedSim?.carrierName?.ifBlank { null }
             ?: "LG U+"
         CustomValueEditDialog(
-            title = "통신사 이름 (Carrier Name)",
+            title = "통신사 표시 이름",
             description = "상태표시줄·잠금화면 통신사 표기를 덮어씁니다. LG U+ 중복 표기(LG U+ - LG U+)가 보이면 'LG U+'로 지정해 주세요.",
             label = "표시할 통신사 이름",
             initialValue = initial,
@@ -139,30 +203,32 @@ fun CustomOverridesCard(
 private fun OverrideValueRow(
     title: String,
     value: String,
+    isMonospace: Boolean,
     enabled: Boolean,
     onEdit: () -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = InnerSurfaceShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
                 )
                 Text(
                     text = value,
                     style = MaterialTheme.typography.bodySmall,
+                    fontFamily = if (isMonospace) FontFamily.Monospace else FontFamily.Default,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -171,7 +237,8 @@ private fun OverrideValueRow(
             OutlinedButton(
                 onClick = onEdit,
                 enabled = enabled,
-                modifier = Modifier.heightIn(min = 48.dp),
+                shape = PrimaryButtonShape,
+                modifier = Modifier.heightIn(min = 44.dp),
             ) {
                 Text("수정")
             }
@@ -193,9 +260,9 @@ private fun CustomValueEditDialog(
     var text by rememberSaveable(title, initialValue) { mutableStateOf(initialValue) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        title = { Text(title, style = MaterialTheme.typography.titleMedium) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     text = description,
                     style = MaterialTheme.typography.bodySmall,
@@ -222,9 +289,10 @@ private fun CustomValueEditDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            Button(
                 onClick = { onConfirm(text) },
                 enabled = text.isNotBlank(),
+                shape = PrimaryButtonShape,
             ) {
                 Text("적용")
             }

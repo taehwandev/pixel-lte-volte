@@ -19,22 +19,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
+val PrimaryButtonShape = RoundedCornerShape(14.dp)
+val InnerSurfaceShape = RoundedCornerShape(16.dp)
+
 @Composable
 fun PixelLteCard(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    borderColor: Color? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val border = if (isSystemInDarkTheme()) {
-        BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f))
+    val defaultBorderColor = if (isSystemInDarkTheme()) {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
     } else {
-        BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
     }
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = containerColor),
-        border = border,
+        border = BorderStroke(0.75.dp, borderColor ?: defaultBorderColor),
     ) {
         Column(
             modifier = Modifier
@@ -45,8 +49,8 @@ fun PixelLteCard(
                         stiffness = Spring.StiffnessMediumLow,
                     ),
                 )
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
             content = content,
         )
     }

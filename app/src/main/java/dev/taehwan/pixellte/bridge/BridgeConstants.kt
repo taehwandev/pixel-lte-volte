@@ -31,6 +31,7 @@ object BridgeConstants {
     const val ACTION_RESTART_IMS = "ACTION_RESTART_IMS"
     const val ACTION_RESET_CARRIER_CONFIG = "RESET_CARRIER_CONFIG"
     const val ACTION_RESET_ALL = "ACTION_RESET_ALL"
+    const val ACTION_RESTART_MODEM = "ACTION_RESTART_MODEM"
 
     const val ARG_ENABLE_VOLTE = "enable_volte"
     const val ARG_APPLY_LGU_UA = "apply_lgu_ua"

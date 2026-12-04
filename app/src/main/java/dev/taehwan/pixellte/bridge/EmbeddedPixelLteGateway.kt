@@ -127,6 +127,13 @@ class EmbeddedPixelLteGateway(context: Context) : PixelLteGateway {
         })
     }
 
+    override suspend fun restartModem(subId: Int): Result<Unit> = runCatching {
+        BridgeBrokerClient.execute(Bundle().apply {
+            putString(BridgeConstants.KEY_ACTION, BridgeConstants.ACTION_RESTART_MODEM)
+            putInt(BridgeConstants.KEY_SUB_ID, subId)
+        })
+    }
+
     override suspend fun resetCarrierConfiguration(subId: Int): Result<Unit> = runCatching {
         BridgeBrokerClient.execute(Bundle().apply {
             putString(BridgeConstants.KEY_ACTION, BridgeConstants.ACTION_RESET_CARRIER_CONFIG)

@@ -111,7 +111,18 @@ class MainViewModel(
         }
     }
 
-    fun restartIms() = runSimAction({ coordinator.restartIms(it) }) { "IMS 재등록을 요청했습니다. 등록 상태를 확인합니다..." }
+    fun restartIms() {
+        val subId = _uiState.value.selectedSim?.subId ?: return
+        runBusy {
+            publishSuccess("IMS 재등록을 요청했습니다. 등록 상태를 확인합니다 (미등록 시 모뎀 재시작까지 시도)...")
+            coordinator.recoverImsRegistration(subId, onSimsLoaded = { applySimList(it, silent = true) })
+                .onSuccess { outcome ->
+                    if (outcome.registered) publishSuccess(outcome.message)
+                    else publishError(IllegalStateException(outcome.message))
+                }
+                .onFailure(::publishError)
+        }
+    }
     fun resetCarrierConfiguration() = runSimAction({ coordinator.resetCarrierConfiguration(it) }) {
         "선택한 유심의 CarrierConfig 오버라이드와 백업된 VoLTE 설정을 초기화했습니다."
     }

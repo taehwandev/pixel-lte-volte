@@ -49,6 +49,7 @@ class TelephonyBrokerInstrumentation : Instrumentation() {
             BridgeConstants.ACTION_REAPPLY_SAVED_OVERRIDES ->
                 TelephonyBrokerOperations.reapplySavedOverrides(appContext, opId, session, backupStore)
             BridgeConstants.ACTION_RESTART_IMS -> TelephonyBrokerOperations.restartIms(args, opId, session)
+            BridgeConstants.ACTION_RESTART_MODEM -> TelephonyBrokerOperations.restartModem(appContext, args, opId, session)
             BridgeConstants.ACTION_RESET_CARRIER_CONFIG ->
                 TelephonyBrokerOperations.resetCarrierConfig(appContext, args, opId, session, backupStore, persistentVolte)
             BridgeConstants.ACTION_RESET_ALL ->

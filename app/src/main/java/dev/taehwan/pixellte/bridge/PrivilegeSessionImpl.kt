@@ -77,6 +77,30 @@ internal class PrivilegeSessionImpl(
         }
     }
 
+    /**
+     * Restarts the modem for [slotIndex] through the real framework `ITelephony.rebootModem(int)`.
+     * On Pixel 10 / Android 17 beta after a modem firmware OTA, IMS stayed in IMS_REGISTERING until a
+     * RADIO_UNAVAILABLE modem restart; `resetIms` alone never completed registration. The method is
+     * invoked reflectively so the compile-only `stub` ITelephony does not need to mirror it.
+     */
+    override fun restartModem(requestedOperationId: String, slotIndex: Int): Boolean {
+        verifyAppCaller(requestedOperationId)
+        require(slotIndex >= 0) { "Invalid SIM slot index" }
+        val token = Binder.clearCallingIdentity()
+        return try {
+            val telephony = PrivilegeServiceRegistry.telephonyService() ?: return false
+            val result = telephony.javaClass
+                .getMethod("rebootModem", Int::class.javaPrimitiveType)
+                .invoke(telephony, slotIndex)
+            result as? Boolean ?: true
+        } catch (failure: Throwable) {
+            Log.w(TAG, "restartModem failed (${failure.javaClass.simpleName})")
+            false
+        } finally {
+            Binder.restoreCallingIdentity(token)
+        }
+    }
+
     fun finishAndCleanup(): Boolean = synchronized(lock) {
         closed = true
         stopDelegationLocked()

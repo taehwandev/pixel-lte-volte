@@ -43,6 +43,14 @@
 3. **`IActivityManager.stopDelegateShellPermissionIdentity` 시그니처 변경 (`LinkageError`)**: Android 17 QPR 이후 인자 없는 메서드가 `stopDelegateShellPermissionIdentity(int uid)`로 변경되어 기존 패치 앱이 크래시합니다. → **해결**: API 37+ `(uid)` 호출 후 `LinkageError` 시 구형 `()`으로 안전하게 폴백합니다.
 4. **`CarrierConfigManager.overrideConfig`의 Shell UID 및 `persistent=true` 제한**: 최신 Pixel 빌드에서 Shell UID 직접 호출 또는 `persistent=true` 호출이 거부될 수 있습니다. → **해결**: 앱 자체 UID Instrumentation(`TelephonyBrokerInstrumentation`)에 최소 권한(`MODIFY_PHONE_STATE`, `READ_PRIVILEGED_PHONE_STATE`, `WRITE_APN_SETTINGS`)만 짧게 위임하고, `persistent=true` 실패 시 `persistent=false`로 자동 폴백합니다.
 
+### OS/모뎀 업데이트 직후 IMS가 `등록 중`에서 멈추는 경우 (IMS 재등록 동작)
+
+Pixel 10 Pro XL Android 17 베타(`DP11.261030.003 → DP11.261109.008`, 베이스밴드 `g5400i-260908 → g5400i-261027`) 업데이트 직후, Shannon IMS가 `IMS_REGISTERING`에서 멈춘 채 등록되지 않고, `resetIms`나 VoLTE 설정 토글로는 풀리지 않다가 **모뎀 재시작(RADIO_UNAVAILABLE) 직후 1초 안에 등록**되는 현상을 실기기에서 확인했습니다. 이에 맞춰 **[IMS 재등록]** 버튼은 다음 순서로 동작합니다.
+
+1. **재등록 트리거는 요청당 1회만**: VoLTE(4G 통화) 설정이 켜져 있으면 `ITelephony.resetIms(slot)`만 호출하고, 꺼져 있으면 설정을 켜는 것으로 등록을 시작합니다. (예전처럼 VoLTE 토글 off/on과 `resetIms`를 함께 보내면 약 3초 간격으로 등록 해제가 두 번 일어나 진행 중이던 REGISTER가 `CODE_LOCAL_NOT_REGISTERED(1001)`로 계속 끊겼습니다.) 토글은 `resetIms`를 쓸 수 없을 때만 쓰는 마지막 대안이며, 실패하더라도 VoLTE 설정을 다시 켜 둡니다.
+2. **최대 20초 동안 등록 확인**: `resetIms`는 호출 후 약 2.5~3초 뒤에 반영되므로, 등록 해제를 실제로 확인했거나 8초가 지난 뒤에 보이는 `등록됨`만 성공으로 판정합니다.
+3. **모뎀 재시작으로 승격**: 그래도 등록되지 않고 **통화 중이 아닐 때만** 브리지(shell UID)에서 `ITelephony.rebootModem(slot)`을 호출한 뒤 최대 45초 동안 등록을 확인합니다. 통화 상태를 읽을 수 없거나 재시작이 거부되면 재시작하지 않고, 비행기 모드를 껐다 켜라고 안내합니다.
+
 ---
 
 ## 사용 방법 (3단계 원페이지 구성)

@@ -1,5 +1,6 @@
 package dev.taehwan.pixellte.telephony
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Build
 import android.os.PersistableBundle
@@ -67,18 +68,41 @@ internal object TelephonyReflectionCompat {
         return false
     }
 
+    fun readAdvancedCallingEnabled(subId: Int): Boolean? = runCatching {
+        val mgr = mmTelManager(subId) ?: return null
+        ImsMmTelManager::class.java.getMethod("isAdvancedCallingSettingEnabled").invoke(mgr) as? Boolean
+    }.getOrNull()
+
+    fun setAdvancedCallingEnabled(subId: Int, enabled: Boolean): Boolean = runCatching {
+        val mgr = mmTelManager(subId) ?: return false
+        ImsMmTelManager::class.java
+            .getMethod("setAdvancedCallingSettingEnabled", Boolean::class.javaPrimitiveType)
+            .invoke(mgr, enabled)
+        true
+    }.getOrDefault(false)
+
+    /** Last-resort fallback only. Always tries to leave the user's VoLTE switch ON, even on failure. */
     fun bounceAdvancedCallingForImsReconnect(subId: Int) {
-        runCatching {
-            val mgr = ImsMmTelManager::class.java
-                .getMethod("createForSubscriptionId", Int::class.javaPrimitiveType)
-                .invoke(null, subId) ?: return
-            val setter = ImsMmTelManager::class.java
-                .getMethod("setAdvancedCallingSettingEnabled", Boolean::class.javaPrimitiveType)
-            setter.invoke(mgr, false)
+        if (!setAdvancedCallingEnabled(subId, false)) return
+        try {
             Thread.sleep(450L)
-            setter.invoke(mgr, true)
+        } finally {
+            setAdvancedCallingEnabled(subId, true)
         }
     }
+
+    /** `true` idle, `false` ringing/off-hook, `null` when the call state cannot be read. */
+    @SuppressLint("MissingPermission")
+    fun isCallStateIdle(context: Context, subId: Int): Boolean? = runCatching {
+        val tm = context.getSystemService(TelephonyManager::class.java)?.createForSubscriptionId(subId)
+            ?: return null
+        tm.callStateForSubscription == TelephonyManager.CALL_STATE_IDLE
+    }.getOrNull()
+
+    private fun mmTelManager(subId: Int): Any? =
+        ImsMmTelManager::class.java
+            .getMethod("createForSubscriptionId", Int::class.javaPrimitiveType)
+            .invoke(null, subId)
 
     @Suppress("UNCHECKED_CAST")
     fun toPersistableBundle(map: Map<String, Any>): PersistableBundle =

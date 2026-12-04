@@ -1,15 +1,30 @@
 package dev.taehwan.pixellte.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SimCard
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.taehwan.pixellte.model.SimStatus
@@ -23,51 +38,133 @@ fun SimSelectorSection(
     onSelectSim: (Int) -> Unit,
     onRefreshSims: () -> Unit,
 ) {
+    val semantic = LocalPixelLteColors.current
     if (sims.isEmpty()) {
-        Text(
-            text = if (enabled) "감지된 유심이 없습니다. [유심 새로고침]을 눌러 주세요." else "1단계 연결 완료 후 유심 및 IMS 상태가 표시됩니다.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Surface(
+            shape = InnerSurfaceShape,
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.SimCard,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = if (enabled) {
+                        "감지된 유심이 없어요. 새로고침을 눌러 다시 확인해 주세요."
+                    } else {
+                        "1단계 연결이 끝나면 유심과 VoLTE 상태가 표시돼요."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
         if (enabled) {
-            OutlinedButton(onClick = onRefreshSims) { Text("유심 새로고침") }
+            OutlinedButton(
+                onClick = onRefreshSims,
+                shape = PrimaryButtonShape,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Refresh,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text("유심 새로고침")
+            }
         }
         return
     }
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        sims.forEach { sim ->
-            FilterChip(
-                selected = sim.subId == selectedSim?.subId,
-                onClick = { onSelectSim(sim.subId) },
-                label = {
-                    Text(
-                        text = "${sim.displayName} (${sim.mcc}/${sim.mnc})",
-                        style = MaterialTheme.typography.labelLarge.merge(
-                            TextStyle(fontFeatureSettings = "tnum"),
-                        ),
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FlowRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                sims.forEach { sim ->
+                    val label = sim.carrierName.ifBlank { sim.displayName }
+                    FilterChip(
+                        selected = sim.subId == selectedSim?.subId,
+                        onClick = { onSelectSim(sim.subId) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.SimCard,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = "SIM ${sim.slotIndex + 1} · $label",
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        },
                     )
-                },
-            )
+                }
+            }
+            IconButton(
+                onClick = onRefreshSims,
+                enabled = enabled,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Refresh,
+                    contentDescription = "상태 새로고침",
+                    tint = if (enabled) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
         }
-        OutlinedButton(onClick = onRefreshSims, enabled = enabled) {
-            Text("상태 새로고침")
+
+        selectedSim?.let { sim ->
+            val imsReady = sim.imsRegistered
+            val statusBg = if (imsReady) semantic.successContainer else semantic.warningContainer
+            val statusFg = if (imsReady) semantic.onSuccessContainer else semantic.onWarningContainer
+            val statusIconTint = if (imsReady) semantic.success else semantic.warning
+            val carrierText = sim.carrierName.ifBlank { sim.displayName.ifBlank { "확인 중" } }
+            val imsText = if (imsReady) "VoLTE 등록됨 (통화 가능)" else "VoLTE 미등록"
+
+            Surface(
+                shape = InnerSurfaceShape,
+                color = statusBg,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = if (imsReady) Icons.Rounded.CheckCircle else Icons.Rounded.Info,
+                        contentDescription = null,
+                        tint = statusIconTint,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = "$carrierText · $imsText",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = statusFg,
+                    )
+                }
+            }
         }
-    }
-    selectedSim?.let { sim ->
-        val imsText = if (sim.imsRegistered) "IMS 등록됨 (통화 가능)" else "IMS 미등록"
-        val lockText = when {
-            sim.hardLteOnlyLocked -> "LTE 전용 하드 고정"
-            sim.fiveGDisabledByConfig -> "5G 꺼짐 (안전 LTE)"
-            else -> "기본 네트워크"
-        }
-        Text(
-            text = "통신사: ${sim.carrierName.ifBlank { "확인 중" }} · $imsText · $lockText",
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (sim.imsRegistered) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-            fontWeight = FontWeight.Medium,
-        )
     }
 }

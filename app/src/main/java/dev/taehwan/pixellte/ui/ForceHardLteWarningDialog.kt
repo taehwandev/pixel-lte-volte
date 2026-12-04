@@ -1,6 +1,12 @@
 package dev.taehwan.pixellte.ui
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -12,17 +18,37 @@ fun ForceHardLteWarningDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("IMS(VoLTE) 미등록 경고") },
+        icon = {
+            Icon(
+                imageVector = Icons.Rounded.WarningAmber,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+            )
+        },
+        title = {
+            Text(
+                text = "VoLTE가 아직 등록되지 않았어요",
+                style = MaterialTheme.typography.titleMedium,
+            )
+        },
         text = {
             Text(
-                "현재 유심이 IMS(VoLTE)에 등록되어 있지 않습니다. 이 상태에서 LTE 전용 하드 고정을 걸면 " +
-                    "3G 폴백이 함께 차단되어 전화 수·발신이 되지 않을 수 있습니다.\n\n" +
-                    "먼저 2단계 [한국 VoLTE + LG U+ APN 원탭 적용]을 권장합니다. 그래도 강제로 고정할까요?",
+                text = "현재 유심이 VoLTE(IMS)에 등록되어 있지 않습니다. 이 상태에서 LTE 전용으로 고정하면 " +
+                    "3G 통화 전환이 차단되어 전화 수·발신이 되지 않을 수 있어요.\n\n" +
+                    "먼저 2단계에서 VoLTE 설정을 적용하는 것을 권장합니다. 그래도 강제로 고정할까요?",
+                style = MaterialTheme.typography.bodyMedium,
             )
         },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text("강제로 LTE 전용 고정")
+            Button(
+                onClick = onConfirm,
+                shape = PrimaryButtonShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
+            ) {
+                Text("강제로 고정")
             }
         },
         dismissButton = {

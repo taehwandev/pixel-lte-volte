@@ -158,6 +158,7 @@ private class FakeGateway : PixelLteGateway {
     }
 
     override suspend fun restartImsRegistration(subId: Int): Result<Unit> = Result.success(Unit)
+    override suspend fun restartModem(subId: Int): Result<Unit> = Result.success(Unit)
     override suspend fun resetCarrierConfiguration(subId: Int): Result<Unit> {
         resetCarrierCalled = true
         return Result.success(Unit)

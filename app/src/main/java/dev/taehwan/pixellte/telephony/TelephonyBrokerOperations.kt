@@ -61,8 +61,7 @@ internal object TelephonyBrokerOperations {
             detectedMnc = subInfo?.mncString.orEmpty(),
         )
         val apnOutcome = ApnDatabaseInstaller(context).installOrPrepareFallback(subId, apnEntries)
-        TelephonyReflectionCompat.bounceAdvancedCallingForImsReconnect(subId)
-        triggerImsResetBestEffort(opId, session, subId)
+        requestImsReregistration(opId, session, subId, wantVolteOn = config.enableVolte)
         return Bundle().apply {
             putBoolean(BridgeConstants.OUT_DIRECT_APN_APPLIED, apnOutcome.directDatabaseApplied)
             putInt(BridgeConstants.OUT_APPLIED_COUNT, apnOutcome.appliedCount)
@@ -181,9 +180,25 @@ internal object TelephonyBrokerOperations {
 
     fun restartIms(args: Bundle, opId: String, session: IPrivilegeSession): Bundle {
         val subId = args.getInt(BridgeConstants.KEY_SUB_ID)
-        TelephonyReflectionCompat.bounceAdvancedCallingForImsReconnect(subId)
-        triggerImsResetBestEffort(opId, session, subId)
-        return Bundle().apply { putString(BridgeConstants.KEY_MESSAGE, "IMS 재등록을 요청했습니다.") }
+        val step = requestImsReregistration(opId, session, subId, wantVolteOn = true)
+        return Bundle().apply { putString(BridgeConstants.KEY_MESSAGE, ImsReregistrationStrategy.describe(step)) }
+    }
+
+    /**
+     * Escalation used only when a soft IMS reset did not reach REGISTERED. Refuses while a call is
+     * active (or the call state cannot be read) so an in-progress call is never dropped.
+     */
+    fun restartModem(context: Context, args: Bundle, opId: String, session: IPrivilegeSession): Bundle {
+        val subId = args.getInt(BridgeConstants.KEY_SUB_ID)
+        val callIdle = TelephonyReflectionCompat.isCallStateIdle(context, subId)
+        if (callIdle != true) {
+            return errorBundle("통화 중이거나 통화 상태를 확인할 수 없어 모뎀 재시작을 건너뛰었습니다.")
+        }
+        val slot = runCatching { session.getSlotIndex(opId, subId) }.getOrDefault(-1)
+        if (slot < 0) return errorBundle("유심 슬롯을 찾을 수 없어 모뎀 재시작을 건너뛰었습니다.")
+        val restarted = runCatching { session.restartModem(opId, slot) }.getOrDefault(false)
+        if (!restarted) return errorBundle("이 OS 빌드에서 모뎀 재시작(rebootModem) 요청이 거부되었습니다. 비행기 모드를 껐다 켜 주세요.")
+        return Bundle().apply { putString(BridgeConstants.KEY_MESSAGE, "모뎀 재시작을 요청했습니다. IMS 등록을 다시 확인합니다.") }
     }
 
     fun resetCarrierConfig(
@@ -224,10 +239,42 @@ internal object TelephonyBrokerOperations {
 
     fun errorBundle(message: String): Bundle = Bundle().apply { putString(BridgeConstants.KEY_ERROR, message) }
 
-    private fun triggerImsResetBestEffort(opId: String, session: IPrivilegeSession, subId: Int) {
-        runCatching {
-            val slot = session.getSlotIndex(opId, subId)
-            if (slot >= 0) session.resetIms(opId, slot)
+    /**
+     * Issues exactly one IMS re-registration trigger. The previous implementation toggled the
+     * advanced-calling setting off/on AND called resetIms, which on the Shannon IMS stack produced two
+     * de-registrations ~2.5 s apart and aborted the in-flight REGISTER each time
+     * (ImsReasonInfo CODE_LOCAL_NOT_REGISTERED / 1001).
+     */
+    private fun requestImsReregistration(
+        opId: String,
+        session: IPrivilegeSession,
+        subId: Int,
+        wantVolteOn: Boolean,
+    ): ImsReregistrationStrategy.Step {
+        val enabled = TelephonyReflectionCompat.readAdvancedCallingEnabled(subId)
+        return when (val step = ImsReregistrationStrategy.choose(enabled, wantVolteOn)) {
+            ImsReregistrationStrategy.Step.ENABLE_ADVANCED_CALLING ->
+                if (TelephonyReflectionCompat.setAdvancedCallingEnabled(subId, true)) step
+                else resetOrBounce(opId, session, subId)
+            ImsReregistrationStrategy.Step.RESET_IMS -> resetOrBounce(opId, session, subId)
+            else -> step
         }
     }
+
+    private fun resetOrBounce(opId: String, session: IPrivilegeSession, subId: Int): ImsReregistrationStrategy.Step {
+        if (triggerImsResetBestEffort(opId, session, subId)) return ImsReregistrationStrategy.Step.RESET_IMS
+        TelephonyReflectionCompat.bounceAdvancedCallingForImsReconnect(subId)
+        return ImsReregistrationStrategy.Step.BOUNCE_ADVANCED_CALLING
+    }
+
+    private fun triggerImsResetBestEffort(opId: String, session: IPrivilegeSession, subId: Int): Boolean =
+        runCatching {
+            val slot = session.getSlotIndex(opId, subId)
+            if (slot >= 0) {
+                session.resetIms(opId, slot)
+                true
+            } else {
+                false
+            }
+        }.getOrDefault(false)
 }

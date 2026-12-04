@@ -34,6 +34,9 @@ interface PixelLteGateway {
 
     suspend fun restartImsRegistration(subId: Int): Result<Unit>
 
+    /** Escalation when a soft IMS reset did not register: modem restart (refused during calls). */
+    suspend fun restartModem(subId: Int): Result<Unit>
+
     suspend fun resetCarrierConfiguration(subId: Int): Result<Unit>
 
     suspend fun resetAllOverrides(subId: Int): Result<Unit>
