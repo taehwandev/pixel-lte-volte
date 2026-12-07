@@ -31,11 +31,7 @@ class EmbeddedPixelLteGateway(context: Context) : PixelLteGateway {
         WirelessAdbService.serviceState,
         usbState,
     ) { connected, wireless, usb ->
-        when {
-            connected -> BridgeState(BridgeState.Phase.READY, "내장 권한 브리지 활성됨 (외부 Shizuku 불필요)")
-            usb != null -> usb
-            else -> wireless
-        }
+        resolveBridgeState(connected, wireless, usb)
     }.stateIn(scope, SharingStarted.Eagerly, BridgeState())
 
     override fun startWirelessPairingAndConnect() {
