@@ -19,10 +19,6 @@ class MainViewModel(
 ) : ViewModel() {
     private val coordinator = SimSetupCoordinator(gateway)
     private var lateImsWatch: Job? = null
-    // LG U+ boxes the user changed themselves; SIM defaults never overwrite these.
-    private var userSetDataApn = false
-    private var userSetImsApn = false
-    private var userSetUserAgent = false
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
@@ -41,18 +37,9 @@ class MainViewModel(
     fun connectExistingWireless() = gateway.connectExistingWirelessDebugging()
     fun startUsbWait() = gateway.startUsbBootstrapWait()
     fun cancelConnection() = gateway.cancelConnectionAttempt()
-    fun selectSim(subId: Int) = _uiState.update { state ->
-        val sim = state.sims.firstOrNull { it.subId == subId }
-        state.copy(selectedSubId = subId, setupConfig = withSimDefaults(state.setupConfig, sim))
-    }
-    fun updateSetupConfig(transform: (KoreaSetupConfig) -> KoreaSetupConfig) {
-        val before = _uiState.value.setupConfig
-        val after = transform(before)
-        if (after.installLguDataApn != before.installLguDataApn) userSetDataApn = true
-        if (after.installImsApn != before.installImsApn) userSetImsApn = true
-        if (after.applyLguUserAgent != before.applyLguUserAgent) userSetUserAgent = true
-        _uiState.update { it.copy(setupConfig = after) }
-    }
+    fun selectSim(subId: Int) = _uiState.update { it.copy(selectedSubId = subId) }
+    fun updateSetupConfig(transform: (KoreaSetupConfig) -> KoreaSetupConfig) =
+        _uiState.update { it.copy(setupConfig = transform(it.setupConfig)) }
     fun refreshSims() { viewModelScope.launch { refreshSimsInternal(silent = false) } }
     /** Re-reads SIM/IMS state when the screen comes back; IMS can register long after an apply. */
     fun refreshSimsOnResume() {
@@ -178,18 +165,7 @@ class MainViewModel(
         val chosen = state.selectedSubId?.takeIf { id -> list.any { it.subId == id } } ?: list.firstOrNull()?.subId
         state.copy(
             sims = list, selectedSubId = chosen,
-            setupConfig = withSimDefaults(state.setupConfig, list.firstOrNull { it.subId == chosen }),
             statusBanner = if (!silent && list.isEmpty()) "활성 유심(SIM/eSIM)을 찾지 못했습니다." else state.statusBanner,
-        )
-    }
-
-    /** A missing SIM counts as unreadable, which keeps the LG U+ default. */
-    private fun withSimDefaults(config: KoreaSetupConfig, sim: SimStatus?): KoreaSetupConfig {
-        val recommended = KoreaSetupConfig.recommendedForSim(sim?.mcc.orEmpty(), sim?.mnc.orEmpty(), config)
-        return recommended.copy(
-            installLguDataApn = if (userSetDataApn) config.installLguDataApn else recommended.installLguDataApn,
-            installImsApn = if (userSetImsApn) config.installImsApn else recommended.installImsApn,
-            applyLguUserAgent = if (userSetUserAgent) config.applyLguUserAgent else recommended.applyLguUserAgent,
         )
     }
 

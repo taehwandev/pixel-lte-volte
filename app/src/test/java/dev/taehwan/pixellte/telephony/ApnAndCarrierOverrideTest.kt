@@ -93,19 +93,13 @@ class ApnAndCarrierOverrideTest {
     }
 
     @Test
-    fun recommendsLguPresetOnlyForLguMncAndPreservesKtSktApnByDefault() {
-        val ktPreset = KoreaSetupConfig.recommendedForSim(mcc = "450", mnc = "08")
-        assertTrue(ktPreset.enableVolte)
-        assertFalse(ktPreset.installLguDataApn)
-        assertFalse(ktPreset.installImsApn)
-        assertFalse(ktPreset.applyLguUserAgent)
-        assertTrue(ApnPresetBuilder.buildEntries(ktPreset, "450", "08").isEmpty())
-
-        val lguPreset = KoreaSetupConfig.recommendedForSim(mcc = "450", mnc = "06", base = ktPreset)
-        assertTrue(lguPreset.installLguDataApn)
-        assertTrue(lguPreset.installImsApn)
-        assertTrue(lguPreset.applyLguUserAgent)
-        assertEquals(2, ApnPresetBuilder.buildEntries(lguPreset, "450", "06").size)
+    fun defaultsToLguPresetAndBuildsItUnderTheSimNumeric() {
+        val config = KoreaSetupConfig()
+        assertTrue(config.installLguDataApn)
+        assertTrue(config.installImsApn)
+        assertTrue(config.applyLguUserAgent)
+        val entries = ApnPresetBuilder.buildEntries(config, "450", "08")
+        assertEquals(listOf("45008", "45008"), entries.map { it["numeric"] })
     }
 
     @Test

@@ -54,13 +54,14 @@ class MainViewModelTest {
         assertFalse(vm.uiState.value.showForceHardLteDialog)
         assertTrue(fake.hardLteCalled)
 
-        // Switching to KT (450/08) turns the untouched LG U+ boxes off and keeps VoLTE on
+        // Switching to KT (450/08) keeps the LG U+ defaults on and preserves user-unchecked boxes
+        vm.updateSetupConfig { it.copy(installImsApn = false) }
         vm.selectSim(9)
         val ktConfig = vm.uiState.value.setupConfig
         assertTrue(ktConfig.enableVolte)
-        assertFalse(ktConfig.installLguDataApn)
+        assertTrue(ktConfig.installLguDataApn)
         assertFalse(ktConfig.installImsApn)
-        assertFalse(ktConfig.applyLguUserAgent)
+        assertTrue(ktConfig.applyLguUserAgent)
 
         val msgBefore = vm.uiState.value.actionMessageId
         vm.applyCustomCarrierName("LG U+")
@@ -80,16 +81,16 @@ class MainViewModelTest {
     fun selectsLguDefaultsForLguSim() = assertLguDefaults(listOf(sim("06")), expected = true)
 
     @Test
-    fun leavesLguDefaultsOffForKtSim() = assertLguDefaults(listOf(sim("08")), expected = false)
+    fun selectsLguDefaultsForKtSim() = assertLguDefaults(listOf(sim("08")), expected = true)
 
     @Test
-    fun leavesLguDefaultsOffForSktSim() = assertLguDefaults(listOf(sim("05")), expected = false)
+    fun selectsLguDefaultsForSktSim() = assertLguDefaults(listOf(sim("05")), expected = true)
 
     @Test
     fun selectsLguDefaultsWhenNoSimCanBeRead() = assertLguDefaults(emptyList(), expected = true)
 
     @Test
-    fun turnsUntouchedBoxesOffWhenUnreadSimLaterReadsAsKt() = runTest {
+    fun keepsLguDefaultsOnWhenUnreadSimLaterReadsAsKt() = runTest {
         val fake = FakeGateway().apply { sims = emptyList() }
         val vm = MainViewModel(fake)
         fake.emitBridge(BridgeState(phase = BridgeState.Phase.READY))
@@ -97,7 +98,7 @@ class MainViewModelTest {
 
         fake.sims = listOf(sim("08"))
         vm.refreshSims()
-        assertLguFlags(vm, dataApn = false, imsApn = false, userAgent = false)
+        assertLguFlags(vm, dataApn = true, imsApn = true, userAgent = true)
     }
 
     @Test
@@ -111,16 +112,16 @@ class MainViewModelTest {
         fake.sims = listOf(sim("06", subId = 1), sim("08", subId = 9))
         vm.refreshSims()
         vm.selectSim(9)
-        assertLguFlags(vm, dataApn = false, imsApn = false, userAgent = false)
+        assertLguFlags(vm, dataApn = true, imsApn = false, userAgent = true)
 
-        vm.updateSetupConfig { it.copy(applyLguUserAgent = true) }
+        vm.updateSetupConfig { it.copy(applyLguUserAgent = false) }
         vm.refreshSims()
         vm.refreshSimsOnResume()
-        assertLguFlags(vm, dataApn = false, imsApn = false, userAgent = true)
+        assertLguFlags(vm, dataApn = true, imsApn = false, userAgent = false)
         vm.selectSim(1)
-        assertLguFlags(vm, dataApn = true, imsApn = false, userAgent = true)
+        assertLguFlags(vm, dataApn = true, imsApn = false, userAgent = false)
         vm.selectSim(9)
-        assertLguFlags(vm, dataApn = false, imsApn = false, userAgent = true)
+        assertLguFlags(vm, dataApn = true, imsApn = false, userAgent = false)
     }
 
     private fun assertLguDefaults(sims: List<SimStatus>, expected: Boolean) = runTest {
