@@ -55,16 +55,16 @@ fun StatusOverviewCard(
     when {
         imsReady -> {
             heroIcon = Icons.Rounded.CheckCircle
-            heroIconBg = semantic.successContainer
+            heroIconBg = MaterialTheme.colorScheme.surfaceContainer
             heroIconTint = semantic.success
             heroTitle = "VoLTE 통화 준비 완료"
             heroSubtitle = "${carrierDisplay ?: "유심"} · 고음질 통화와 문자를 사용할 수 있어요"
             cardContainer = MaterialTheme.colorScheme.surfaceContainerLow
-            cardBorder = semantic.success.copy(alpha = 0.35f)
+            cardBorder = null
         }
         bridgeState.isReady -> {
             heroIcon = Icons.Rounded.PhonelinkSetup
-            heroIconBg = MaterialTheme.colorScheme.primaryContainer
+            heroIconBg = MaterialTheme.colorScheme.surfaceContainer
             heroIconTint = MaterialTheme.colorScheme.primary
             heroTitle = "기기 연결됨 · VoLTE 설정 필요"
             heroSubtitle = if (carrierDisplay != null) {
@@ -73,11 +73,11 @@ fun StatusOverviewCard(
                 "아래 2단계에서 유심을 확인하고 VoLTE를 켜 보세요"
             }
             cardContainer = MaterialTheme.colorScheme.surfaceContainerLow
-            cardBorder = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+            cardBorder = null
         }
         else -> {
             heroIcon = Icons.Rounded.Smartphone
-            heroIconBg = MaterialTheme.colorScheme.surfaceContainerHigh
+            heroIconBg = MaterialTheme.colorScheme.surfaceContainer
             heroIconTint = MaterialTheme.colorScheme.onSurfaceVariant
             heroTitle = "기기 연결이 필요해요"
             heroSubtitle = "1단계에서 무선으로 간편하게 연결해 주세요"
@@ -208,28 +208,24 @@ private fun StatusTile(
     modifier: Modifier = Modifier,
 ) {
     val semantic = LocalPixelLteColors.current
-    val bg: Color
+    val bg = MaterialTheme.colorScheme.surfaceContainer
     val iconTint: Color
     val valueColor: Color
 
     when (tone) {
         StatusTone.Positive -> {
-            bg = semantic.successContainer
             iconTint = semantic.success
             valueColor = semantic.onSuccessContainer
         }
         StatusTone.Accent -> {
-            bg = MaterialTheme.colorScheme.primaryContainer
             iconTint = MaterialTheme.colorScheme.primary
-            valueColor = MaterialTheme.colorScheme.onPrimaryContainer
+            valueColor = MaterialTheme.colorScheme.primary
         }
         StatusTone.Warning -> {
-            bg = semantic.warningContainer
             iconTint = semantic.warning
             valueColor = semantic.onWarningContainer
         }
         StatusTone.Neutral -> {
-            bg = MaterialTheme.colorScheme.surfaceContainer
             iconTint = MaterialTheme.colorScheme.onSurfaceVariant
             valueColor = MaterialTheme.colorScheme.onSurface
         }

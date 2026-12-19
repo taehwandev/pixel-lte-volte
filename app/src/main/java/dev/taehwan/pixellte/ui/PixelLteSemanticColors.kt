@@ -16,23 +16,23 @@ data class PixelLteSemanticColors(
 )
 
 internal val LightSemanticColors = PixelLteSemanticColors(
-    success = Color(0xFF059669),
+    success = Color(0xFF2A6B4F),
     onSuccess = Color(0xFFFFFFFF),
-    successContainer = Color(0xFFE6F7F0),
-    onSuccessContainer = Color(0xFF065F46),
-    warning = Color(0xFFD97706),
-    warningContainer = Color(0xFFFFF7E6),
-    onWarningContainer = Color(0xFF92400E),
+    successContainer = Color(0xFFE8F1EC),
+    onSuccessContainer = Color(0xFF1C4A36),
+    warning = Color(0xFF8F5B14),
+    warningContainer = Color(0xFFF5EEE0),
+    onWarningContainer = Color(0xFF633D0B),
 )
 
 internal val DarkSemanticColors = PixelLteSemanticColors(
-    success = Color(0xFF34D399),
-    onSuccess = Color(0xFF052E1F),
-    successContainer = Color(0xFF102A22),
-    onSuccessContainer = Color(0xFF6EE7B7),
-    warning = Color(0xFFFBBF24),
-    warningContainer = Color(0xFF2D220D),
-    onWarningContainer = Color(0xFFFDE68A),
+    success = Color(0xFF6EB896),
+    onSuccess = Color(0xFF0E291C),
+    successContainer = Color(0xFF1B2C24),
+    onSuccessContainer = Color(0xFFBCE0CE),
+    warning = Color(0xFFD9A85B),
+    warningContainer = Color(0xFF2D2518),
+    onWarningContainer = Color(0xFFF0D5A8),
 )
 
 val LocalPixelLteColors = staticCompositionLocalOf { LightSemanticColors }

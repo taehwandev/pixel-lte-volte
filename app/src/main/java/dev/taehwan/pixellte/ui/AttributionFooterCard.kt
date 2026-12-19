@@ -16,6 +16,7 @@ import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -53,6 +54,9 @@ fun AttributionFooterCard(
                 onClick = onResetAll,
                 enabled = resetEnabled,
                 shape = PrimaryButtonShape,
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp),
@@ -68,6 +72,9 @@ fun AttributionFooterCard(
             OutlinedButton(
                 onClick = onReportIssue,
                 shape = PrimaryButtonShape,
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp),

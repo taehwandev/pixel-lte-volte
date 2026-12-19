@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -89,7 +90,7 @@ fun ConnectionStepCard(
                     imageVector = if (callbacks.isWifiConnected) Icons.Rounded.Wifi else Icons.Rounded.WifiOff,
                     contentDescription = null,
                     tint = if (callbacks.isWifiConnected) {
-                        MaterialTheme.colorScheme.primary
+                        MaterialTheme.colorScheme.onSurfaceVariant
                     } else {
                         MaterialTheme.colorScheme.error
                     },
@@ -157,6 +158,9 @@ fun ConnectionStepCard(
                     onClick = callbacks.onConnectExisting,
                     enabled = !bridgeState.isBusy,
                     shape = PrimaryButtonShape,
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp),
@@ -167,6 +171,9 @@ fun ConnectionStepCard(
                     OutlinedButton(
                         onClick = callbacks.onCancel,
                         shape = PrimaryButtonShape,
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Text("취소")
@@ -174,12 +181,15 @@ fun ConnectionStepCard(
                 }
             }
 
+            val utilityTextColors = ButtonDefaults.textButtonColors(
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                TextButton(onClick = callbacks.onOpenDeveloperOptions) {
+                TextButton(onClick = callbacks.onOpenDeveloperOptions, colors = utilityTextColors) {
                     Icon(
                         imageVector = Icons.Rounded.DeveloperMode,
                         contentDescription = null,
@@ -189,16 +199,20 @@ fun ConnectionStepCard(
                     Text("개발자 옵션")
                 }
                 if (callbacks.isWifiConnected) {
-                    TextButton(onClick = callbacks.onOpenWifiSettings) {
+                    TextButton(onClick = callbacks.onOpenWifiSettings, colors = utilityTextColors) {
                         Text("Wi-Fi 설정")
                     }
                 } else {
-                    TextButton(onClick = callbacks.onStartPairing, enabled = !bridgeState.isBusy) {
+                    TextButton(
+                        onClick = callbacks.onStartPairing,
+                        enabled = !bridgeState.isBusy,
+                        colors = utilityTextColors,
+                    ) {
                         Text("무선 페어링")
                     }
                 }
                 if (!callbacks.canDrawOverlays) {
-                    TextButton(onClick = callbacks.onRequestOverlayPermission) {
+                    TextButton(onClick = callbacks.onRequestOverlayPermission, colors = utilityTextColors) {
                         Icon(
                             imageVector = Icons.Rounded.Layers,
                             contentDescription = null,
@@ -256,6 +270,9 @@ fun ConnectionStepCard(
                         onClick = callbacks.onStartUsbWait,
                         enabled = !bridgeState.isBusy,
                         shape = PrimaryButtonShape,
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp),

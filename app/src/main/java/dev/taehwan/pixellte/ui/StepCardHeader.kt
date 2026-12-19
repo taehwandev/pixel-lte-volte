@@ -33,13 +33,13 @@ fun StepCardHeader(
 ) {
     val semantic = LocalPixelLteColors.current
     val circleBg = when {
-        isCompleted -> semantic.success
-        isActive -> MaterialTheme.colorScheme.primary
+        isCompleted -> semantic.successContainer
+        isActive -> MaterialTheme.colorScheme.onSurface
         else -> MaterialTheme.colorScheme.surfaceContainerHigh
     }
     val circleFg = when {
-        isCompleted -> semantic.onSuccess
-        isActive -> MaterialTheme.colorScheme.onPrimary
+        isCompleted -> semantic.onSuccessContainer
+        isActive -> MaterialTheme.colorScheme.surface
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     Row(
@@ -85,12 +85,10 @@ fun StepCardHeader(
         if (!badgeText.isNullOrBlank()) {
             val pillBg = when {
                 isCompleted -> semantic.successContainer
-                isActive -> MaterialTheme.colorScheme.primaryContainer
                 else -> MaterialTheme.colorScheme.surfaceContainerHigh
             }
             val pillFg = when {
                 isCompleted -> semantic.onSuccessContainer
-                isActive -> MaterialTheme.colorScheme.onPrimaryContainer
                 else -> MaterialTheme.colorScheme.onSurfaceVariant
             }
             Surface(

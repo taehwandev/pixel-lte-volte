@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -92,6 +93,9 @@ fun SafeLteLockCard(
             TextButton(
                 onClick = { onRequestMode(LteLockMode.RESTORE_ORIGINAL) },
                 enabled = actionEnabled,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Restore,
@@ -176,7 +180,7 @@ private fun NetworkModeOptionTile(
                             color = if (selected) {
                                 MaterialTheme.colorScheme.primary
                             } else {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                MaterialTheme.colorScheme.surfaceContainerHigh
                             },
                         ) {
                             Text(
@@ -185,7 +189,7 @@ private fun NetworkModeOptionTile(
                                 color = if (selected) {
                                     MaterialTheme.colorScheme.onPrimary
                                 } else {
-                                    MaterialTheme.colorScheme.primary
+                                    MaterialTheme.colorScheme.onSurfaceVariant
                                 },
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                             )

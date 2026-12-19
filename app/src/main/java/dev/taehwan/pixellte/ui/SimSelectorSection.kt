@@ -15,6 +15,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SimCard
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -72,6 +73,9 @@ fun SimSelectorSection(
             OutlinedButton(
                 onClick = onRefreshSims,
                 shape = PrimaryButtonShape,
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Refresh,
@@ -125,9 +129,9 @@ fun SimSelectorSection(
                     imageVector = Icons.Rounded.Refresh,
                     contentDescription = "상태 새로고침",
                     tint = if (enabled) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
                     },
                 )
             }
