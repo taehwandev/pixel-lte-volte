@@ -1,5 +1,9 @@
 package dev.taehwan.pixellte.model
 
+/**
+ * The LG U+ APN and User-Agent defaults apply only to an LG U+ SIM, a non-Korean MCC, or a SIM that
+ * could not be read. KT/SKT SIMs leave them off (see [recommendedForSim]).
+ */
 data class KoreaSetupConfig(
     val enableVolte: Boolean = true,
     val applyLguUserAgent: Boolean = true,

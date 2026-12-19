@@ -107,4 +107,18 @@ class ApnAndCarrierOverrideTest {
         assertTrue(lguPreset.applyLguUserAgent)
         assertEquals(2, ApnPresetBuilder.buildEntries(lguPreset, "450", "06").size)
     }
+
+    @Test
+    fun uncheckingLguUserAgentDropsTheSavedLguValueButKeepsACustomOne() {
+        val unchecked = KoreaSetupConfig(applyLguUserAgent = false)
+        assertEquals(
+            CarrierOverrideSpecBuilder.KOREA_DEFAULT_TTA_USER_AGENT,
+            CarrierOverrideSpecBuilder.resolveImsUserAgent(unchecked, BridgeConstants.LGU_IMS_USER_AGENT),
+        )
+        assertEquals("custom", CarrierOverrideSpecBuilder.resolveImsUserAgent(unchecked, "custom"))
+        assertEquals(
+            BridgeConstants.LGU_IMS_USER_AGENT,
+            CarrierOverrideSpecBuilder.resolveImsUserAgent(KoreaSetupConfig(), "custom"),
+        )
+    }
 }

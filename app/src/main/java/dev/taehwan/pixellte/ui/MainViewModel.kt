@@ -7,6 +7,7 @@ import dev.taehwan.pixellte.model.KoreaSetupConfig
 import dev.taehwan.pixellte.model.LteLockMode
 import dev.taehwan.pixellte.model.PixelLteGateway
 import dev.taehwan.pixellte.model.SimStatus
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,6 +18,11 @@ class MainViewModel(
     private val gateway: PixelLteGateway,
 ) : ViewModel() {
     private val coordinator = SimSetupCoordinator(gateway)
+    private var lateImsWatch: Job? = null
+    // LG U+ boxes the user changed themselves; SIM defaults never overwrite these.
+    private var userSetDataApn = false
+    private var userSetImsApn = false
+    private var userSetUserAgent = false
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
@@ -36,14 +42,23 @@ class MainViewModel(
     fun startUsbWait() = gateway.startUsbBootstrapWait()
     fun cancelConnection() = gateway.cancelConnectionAttempt()
     fun selectSim(subId: Int) = _uiState.update { state ->
-        val chosenSim = state.sims.firstOrNull { it.subId == subId }
-        val nextConfig = chosenSim?.let { KoreaSetupConfig.recommendedForSim(it.mcc, it.mnc, state.setupConfig) }
-            ?: state.setupConfig
-        state.copy(selectedSubId = subId, setupConfig = nextConfig)
+        val sim = state.sims.firstOrNull { it.subId == subId }
+        state.copy(selectedSubId = subId, setupConfig = withSimDefaults(state.setupConfig, sim))
     }
-    fun updateSetupConfig(transform: (KoreaSetupConfig) -> KoreaSetupConfig) =
-        _uiState.update { it.copy(setupConfig = transform(it.setupConfig)) }
+    fun updateSetupConfig(transform: (KoreaSetupConfig) -> KoreaSetupConfig) {
+        val before = _uiState.value.setupConfig
+        val after = transform(before)
+        if (after.installLguDataApn != before.installLguDataApn) userSetDataApn = true
+        if (after.installImsApn != before.installImsApn) userSetImsApn = true
+        if (after.applyLguUserAgent != before.applyLguUserAgent) userSetUserAgent = true
+        _uiState.update { it.copy(setupConfig = after) }
+    }
     fun refreshSims() { viewModelScope.launch { refreshSimsInternal(silent = false) } }
+    /** Re-reads SIM/IMS state when the screen comes back; IMS can register long after an apply. */
+    fun refreshSimsOnResume() {
+        if (!_uiState.value.bridgeState.isReady) return
+        viewModelScope.launch { refreshSimsInternal(silent = true) }
+    }
     fun dismissForceHardLteDialog() = _uiState.update { it.copy(showForceHardLteDialog = false) }
 
     fun applyKoreaSetup() {
@@ -63,6 +78,7 @@ class MainViewModel(
                         )
                     }
                     awaitImsRefresh()
+                    watchLateImsRegistration()
                 }
                 .onFailure(::publishError)
         }
@@ -142,20 +158,38 @@ class MainViewModel(
         applySimList(it, silent = true)
     }
 
+    /** Keeps the status fresh after the buttons unlock, without blocking further actions. */
+    private fun watchLateImsRegistration() {
+        lateImsWatch?.cancel()
+        lateImsWatch = viewModelScope.launch {
+            coordinator.pollUntilImsRegistered(
+                selectedSubId = { _uiState.value.selectedSubId },
+                onSimsLoaded = { applySimList(it, silent = true) },
+                attempts = LATE_IMS_ATTEMPTS,
+                intervalMillis = LATE_IMS_INTERVAL_MILLIS,
+            )
+        }
+    }
+
     private suspend fun refreshSimsInternal(silent: Boolean) =
         coordinator.loadActiveSims().onSuccess { applySimList(it, silent) }.onFailure { if (!silent) publishError(it) }
 
     private fun applySimList(list: List<SimStatus>, silent: Boolean) = _uiState.update { state ->
         val chosen = state.selectedSubId?.takeIf { id -> list.any { it.subId == id } } ?: list.firstOrNull()?.subId
-        val chosenSim = list.firstOrNull { it.subId == chosen }
-        val nextConfig = if (state.sims.isEmpty() && chosenSim != null) {
-            KoreaSetupConfig.recommendedForSim(chosenSim.mcc, chosenSim.mnc, state.setupConfig)
-        } else {
-            state.setupConfig
-        }
         state.copy(
-            sims = list, selectedSubId = chosen, setupConfig = nextConfig,
+            sims = list, selectedSubId = chosen,
+            setupConfig = withSimDefaults(state.setupConfig, list.firstOrNull { it.subId == chosen }),
             statusBanner = if (!silent && list.isEmpty()) "활성 유심(SIM/eSIM)을 찾지 못했습니다." else state.statusBanner,
+        )
+    }
+
+    /** A missing SIM counts as unreadable, which keeps the LG U+ default. */
+    private fun withSimDefaults(config: KoreaSetupConfig, sim: SimStatus?): KoreaSetupConfig {
+        val recommended = KoreaSetupConfig.recommendedForSim(sim?.mcc.orEmpty(), sim?.mnc.orEmpty(), config)
+        return recommended.copy(
+            installLguDataApn = if (userSetDataApn) config.installLguDataApn else recommended.installLguDataApn,
+            installImsApn = if (userSetImsApn) config.installImsApn else recommended.installImsApn,
+            applyLguUserAgent = if (userSetUserAgent) config.applyLguUserAgent else recommended.applyLguUserAgent,
         )
     }
 
@@ -177,6 +211,11 @@ class MainViewModel(
             actionMessageId = it.actionMessageId + 1,
         )
     }
+    private companion object {
+        const val LATE_IMS_ATTEMPTS = 36
+        const val LATE_IMS_INTERVAL_MILLIS = 5_000L
+    }
+
     class Factory(private val gateway: PixelLteGateway) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T = MainViewModel(gateway) as T

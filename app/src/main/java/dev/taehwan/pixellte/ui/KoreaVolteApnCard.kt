@@ -81,9 +81,9 @@ fun KoreaVolteApnCard(
 
         Text(
             text = if (isLguPreset) {
-                "통신사에 맞춰 VoLTE와 LG U+ APN 설정이 자동으로 선택되었어요. 재부팅하면 설정이 초기화되므로 다시 적용해 주세요."
+                "VoLTE와 LG U+ 설정이 선택되어 있어요. 재부팅하면 설정이 초기화되므로 다시 적용해 주세요."
             } else {
-                "통신사에 맞춰 한국 VoLTE 설정이 자동으로 선택되었어요. 재부팅하면 설정이 초기화되므로 다시 적용해 주세요."
+                "LG U+ 항목 없이 한국 VoLTE만 적용해요. 재부팅하면 설정이 초기화되므로 다시 적용해 주세요."
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

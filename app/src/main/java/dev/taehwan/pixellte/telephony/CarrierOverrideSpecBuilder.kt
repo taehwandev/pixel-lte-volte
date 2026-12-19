@@ -29,13 +29,16 @@ object CarrierOverrideSpecBuilder {
             TelephonyBackupStore.CarrierOverrideState(
                 enableVolte = config.enableVolte,
                 unlockApn = config.installLguDataApn || config.installImsApn,
-                imsUserAgent = when {
-                    config.applyLguUserAgent -> BridgeConstants.LGU_IMS_USER_AGENT
-                    config.enableVolte -> KOREA_DEFAULT_TTA_USER_AGENT
-                    else -> null
-                },
+                imsUserAgent = resolveImsUserAgent(config, savedUserAgent = null),
             ),
         )
+
+    /** Unchecking the LG U+ User-Agent drops a previously saved LG value; a custom value is kept. */
+    fun resolveImsUserAgent(config: KoreaSetupConfig, savedUserAgent: String?): String? {
+        if (config.applyLguUserAgent) return BridgeConstants.LGU_IMS_USER_AGENT
+        val custom = savedUserAgent?.takeIf { it != BridgeConstants.LGU_IMS_USER_AGENT }
+        return if (config.enableVolte) custom ?: KOREA_DEFAULT_TTA_USER_AGENT else custom
+    }
 
     fun buildSoftDisable5gOverrides(): Map<String, Any> = mapOf(
         KEY_NR_AVAILABILITIES to intArrayOf(),

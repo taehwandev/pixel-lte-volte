@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         isWifiConnected = queryWifiConnected()
         canDrawOverlays = Settings.canDrawOverlays(this)
+        viewModel.refreshSimsOnResume()
     }
 
     override fun onDestroy() {

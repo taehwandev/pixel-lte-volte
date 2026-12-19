@@ -36,7 +36,7 @@ class MainViewModelTest {
     }
 
     @Test
-    fun loadsSimsOnReadyAndKeepsLgApnsDefaultOnAcrossSims() = runTest {
+    fun loadsSimsOnReadyAndAppliesLteLockAndCarrierOverrides() = runTest {
         val fake = FakeGateway()
         val vm = MainViewModel(fake)
         fake.emitBridge(BridgeState(phase = BridgeState.Phase.READY))
@@ -54,7 +54,7 @@ class MainViewModelTest {
         assertFalse(vm.uiState.value.showForceHardLteDialog)
         assertTrue(fake.hardLteCalled)
 
-        // Switching to KT (450/08) disables LG U+ APNs and User-Agent while keeping VoLTE enabled
+        // Switching to KT (450/08) turns the untouched LG U+ boxes off and keeps VoLTE on
         vm.selectSim(9)
         val ktConfig = vm.uiState.value.setupConfig
         assertTrue(ktConfig.enableVolte)
@@ -75,7 +75,103 @@ class MainViewModelTest {
         testScheduler.advanceUntilIdle()
         assertTrue(fake.resetCarrierCalled)
     }
+
+    @Test
+    fun selectsLguDefaultsForLguSim() = assertLguDefaults(listOf(sim("06")), expected = true)
+
+    @Test
+    fun leavesLguDefaultsOffForKtSim() = assertLguDefaults(listOf(sim("08")), expected = false)
+
+    @Test
+    fun leavesLguDefaultsOffForSktSim() = assertLguDefaults(listOf(sim("05")), expected = false)
+
+    @Test
+    fun selectsLguDefaultsWhenNoSimCanBeRead() = assertLguDefaults(emptyList(), expected = true)
+
+    @Test
+    fun turnsUntouchedBoxesOffWhenUnreadSimLaterReadsAsKt() = runTest {
+        val fake = FakeGateway().apply { sims = emptyList() }
+        val vm = MainViewModel(fake)
+        fake.emitBridge(BridgeState(phase = BridgeState.Phase.READY))
+        assertLguFlags(vm, dataApn = true, imsApn = true, userAgent = true)
+
+        fake.sims = listOf(sim("08"))
+        vm.refreshSims()
+        assertLguFlags(vm, dataApn = false, imsApn = false, userAgent = false)
+    }
+
+    @Test
+    fun keepsUserChangedBoxesAcrossLoadRefreshAndSimSwitch() = runTest {
+        val fake = FakeGateway().apply { sims = emptyList() }
+        val vm = MainViewModel(fake)
+        vm.updateSetupConfig { it.copy(installImsApn = false) }
+        fake.emitBridge(BridgeState(phase = BridgeState.Phase.READY))
+        assertLguFlags(vm, dataApn = true, imsApn = false, userAgent = true)
+
+        fake.sims = listOf(sim("06", subId = 1), sim("08", subId = 9))
+        vm.refreshSims()
+        vm.selectSim(9)
+        assertLguFlags(vm, dataApn = false, imsApn = false, userAgent = false)
+
+        vm.updateSetupConfig { it.copy(applyLguUserAgent = true) }
+        vm.refreshSims()
+        vm.refreshSimsOnResume()
+        assertLguFlags(vm, dataApn = false, imsApn = false, userAgent = true)
+        vm.selectSim(1)
+        assertLguFlags(vm, dataApn = true, imsApn = false, userAgent = true)
+        vm.selectSim(9)
+        assertLguFlags(vm, dataApn = false, imsApn = false, userAgent = true)
+    }
+
+    private fun assertLguDefaults(sims: List<SimStatus>, expected: Boolean) = runTest {
+        val fake = FakeGateway().also { it.sims = sims }
+        val vm = MainViewModel(fake)
+        fake.emitBridge(BridgeState(phase = BridgeState.Phase.READY))
+        assertLguFlags(vm, dataApn = expected, imsApn = expected, userAgent = expected)
+    }
+
+    private fun assertLguFlags(vm: MainViewModel, dataApn: Boolean, imsApn: Boolean, userAgent: Boolean) {
+        val config = vm.uiState.value.setupConfig
+        assertEquals(dataApn, config.installLguDataApn)
+        assertEquals(imsApn, config.installImsApn)
+        assertEquals(userAgent, config.applyLguUserAgent)
+    }
+
+    @Test
+    fun showsImsRegistrationThatArrivesLongAfterApplyAndOnResume() = runTest {
+        val fake = FakeGateway()
+        val vm = MainViewModel(fake)
+        fake.emitBridge(BridgeState(phase = BridgeState.Phase.READY))
+
+        vm.applyKoreaSetup()
+        testScheduler.advanceTimeBy(60_000L)
+        assertFalse(vm.uiState.value.isWorking)
+        fake.imsRegistered = true
+        testScheduler.advanceTimeBy(6_000L)
+        assertTrue(vm.uiState.value.selectedSim?.imsRegistered == true)
+
+        fake.imsRegistered = false
+        vm.refreshSimsOnResume()
+        assertFalse(vm.uiState.value.selectedSim?.imsRegistered == true)
+    }
 }
+
+private fun sim(mnc: String, subId: Int = 1) = SimStatus(
+    subId = subId,
+    slotIndex = 0,
+    displayName = "SIM $mnc",
+    carrierName = "SIM $mnc",
+    mcc = "450",
+    mnc = mnc,
+    imsRegistered = false,
+    volteEnabledByConfig = false,
+    persistentVolteOptIn = false,
+    persistentBackupAvailable = false,
+    fiveGDisabledByConfig = false,
+    hardLteOnlyLocked = false,
+    networkBackupAvailable = false,
+    currentUserAgent = "",
+)
 
 private class FakeGateway : PixelLteGateway {
     private val _bridge = MutableStateFlow(BridgeState())
@@ -84,6 +180,7 @@ private class FakeGateway : PixelLteGateway {
     var lastCarrierName: String? = null
     var lastUserAgent: String? = null
     var resetCarrierCalled = false
+    var imsRegistered = false
 
     fun emitBridge(state: BridgeState) {
         _bridge.value = state
@@ -94,42 +191,10 @@ private class FakeGateway : PixelLteGateway {
     override fun startUsbBootstrapWait() = Unit
     override fun cancelConnectionAttempt() = Unit
 
-    override suspend fun loadActiveSims(): Result<List<SimStatus>> = Result.success(
-        listOf(
-            SimStatus(
-                subId = 1,
-                slotIndex = 0,
-                displayName = "LG U+",
-                carrierName = "LG U+",
-                mcc = "450",
-                mnc = "06",
-                imsRegistered = false,
-                volteEnabledByConfig = false,
-                persistentVolteOptIn = false,
-                persistentBackupAvailable = false,
-                fiveGDisabledByConfig = false,
-                hardLteOnlyLocked = false,
-                networkBackupAvailable = false,
-                currentUserAgent = "",
-            ),
-            SimStatus(
-                subId = 9,
-                slotIndex = 1,
-                displayName = "KT",
-                carrierName = "KT",
-                mcc = "450",
-                mnc = "08",
-                imsRegistered = false,
-                volteEnabledByConfig = false,
-                persistentVolteOptIn = false,
-                persistentBackupAvailable = false,
-                fiveGDisabledByConfig = false,
-                hardLteOnlyLocked = false,
-                networkBackupAvailable = false,
-                currentUserAgent = "",
-            ),
-        ),
-    )
+    var sims = listOf(sim("06", subId = 1), sim("08", subId = 9))
+
+    override suspend fun loadActiveSims(): Result<List<SimStatus>> =
+        Result.success(sims.map { it.copy(imsRegistered = imsRegistered) })
 
     override suspend fun applyKoreaVolteAndApn(
         subId: Int,

@@ -85,10 +85,12 @@ internal class SimSetupCoordinator(private val gateway: PixelLteGateway) {
 
     suspend fun pollUntilImsRegistered(
         selectedSubId: () -> Int?,
+        attempts: Int = 10,
+        intervalMillis: Long = 1_000L,
         onSimsLoaded: (List<SimStatus>) -> Unit,
     ) {
-        repeat(10) {
-            delay(1_000L)
+        repeat(attempts) {
+            delay(intervalMillis)
             val list = gateway.loadActiveSims().getOrNull() ?: return@repeat
             onSimsLoaded(list)
             val activeId = selectedSubId() ?: list.firstOrNull()?.subId

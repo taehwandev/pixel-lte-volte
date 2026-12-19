@@ -34,11 +34,7 @@ internal object TelephonyBrokerOperations {
             current.copy(
                 enableVolte = config.enableVolte,
                 unlockApn = config.installLguDataApn || config.installImsApn,
-                imsUserAgent = when {
-                    config.applyLguUserAgent -> BridgeConstants.LGU_IMS_USER_AGENT
-                    config.enableVolte -> current.imsUserAgent ?: CarrierOverrideSpecBuilder.KOREA_DEFAULT_TTA_USER_AGENT
-                    else -> current.imsUserAgent
-                },
+                imsUserAgent = CarrierOverrideSpecBuilder.resolveImsUserAgent(config, current.imsUserAgent),
             )
         }
         val overrides = CarrierOverrideSpecBuilder.buildMergedOverrides(overrideState)
